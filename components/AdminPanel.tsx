@@ -25,6 +25,7 @@ import {
   AdminSession 
 } from '../lib/authStorage';
 import AdminLoginForm from './AdminLoginForm';
+import QueryVolumeChart from './QueryVolumeChart';
 import { 
   LayoutDashboard, 
   Users, 
@@ -807,6 +808,9 @@ export default function AdminPanel({ isOpen, onClose, onDataChanged }: AdminPane
                 </div>
 
               </div>
+
+              {/* 30-Day Student Queries Chart Visualization */}
+              <QueryVolumeChart queries={queries} />
 
               {/* Detailed Summary Cards Grid */}
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

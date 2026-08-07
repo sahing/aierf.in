@@ -1,0 +1,1977 @@
+'use client';
+
+import React, { useState, useEffect, useCallback } from 'react';
+import { Course, StudentQuery } from '../lib/data';
+import { 
+  getStoredCourses, 
+  saveStoredCourses, 
+  getStoredQueries, 
+  saveStoredQueries,
+  resetDataToSeed,
+  getStoredSiteSettings,
+  saveStoredSiteSettings,
+  SiteSettings,
+  getStoredStaffUsers,
+  saveStoredStaffUsers,
+  StaffUser,
+  checkMongoDBHealthStatus,
+  migrateDataToMongoDB,
+  fetchInitialDataFromMongoDB
+} from '../lib/storage';
+import { 
+  getAdminSession, 
+  clearAdminSession, 
+  setCustomAdminPassword,
+  AdminSession 
+} from '../lib/authStorage';
+import AdminLoginForm from './AdminLoginForm';
+import { 
+  LayoutDashboard, 
+  Users, 
+  GraduationCap, 
+  Search, 
+  Plus, 
+  Edit, 
+  Trash2, 
+  CheckCircle, 
+  X, 
+  Download, 
+  RefreshCw, 
+  FileText, 
+  MessageSquare, 
+  Phone, 
+  Mail, 
+  Sparkles,
+  ShieldCheck,
+  Check,
+  Building,
+  Filter,
+  LogOut,
+  KeyRound,
+  Lock,
+  Layers,
+  UserCheck,
+  Palette,
+  Type,
+  Globe,
+  Sliders,
+  UserPlus
+} from 'lucide-react';
+
+interface AdminPanelProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onDataChanged?: () => void;
+}
+
+export default function AdminPanel({ isOpen, onClose, onDataChanged }: AdminPanelProps) {
+  const [session, setSession] = useState<AdminSession | null>(null);
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'queries' | 'cms' | 'courses' | 'staff' | 'settings'>('dashboard');
+  
+  const [queries, setQueries] = useState<StudentQuery[]>([]);
+  const [courses, setCourses] = useState<Course[]>([]);
+
+  // CMS State
+  const [siteSettings, setSiteSettings] = useState<SiteSettings>(() => getStoredSiteSettings());
+  const [cmsSaveMsg, setCmsSaveMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  // Staff State
+  const [staffUsers, setStaffUsers] = useState<StaffUser[]>(() => getStoredStaffUsers());
+  const [showStaffModal, setShowStaffModal] = useState(false);
+  const [staffForm, setStaffForm] = useState({
+    name: '',
+    username: '',
+    email: '',
+    role: 'Senior Counsellor' as StaffUser['role'],
+  });
+  
+  // Filter States for Queries
+  const [querySearch, setQuerySearch] = useState('');
+  const [queryStatusFilter, setQueryStatusFilter] = useState('All');
+  const [queryServiceFilter, setQueryServiceFilter] = useState('All');
+
+  // Selected Query for Note editing
+  const [editingQueryId, setEditingQueryId] = useState<string | null>(null);
+  const [noteInput, setNoteInput] = useState('');
+
+  // Course Add/Edit Modal
+  const [showCourseModal, setShowCourseModal] = useState(false);
+  const [editingCourse, setEditingCourse] = useState<Course | null>(null);
+  const [courseForm, setCourseForm] = useState({
+    title: '',
+    category: 'Medical',
+    duration: '3 Years',
+    eligibility: '',
+    description: '',
+    careerProspects: '',
+    popularInstitutions: '',
+  });
+
+  // Security password change in settings
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [passwordMsg, setPasswordMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  // Database Health & Migration State
+  const [dbHealth, setDbHealth] = useState<{
+    connected: boolean;
+    status: string;
+    dbName?: string;
+    counts?: { courses: number; queries: number; siteSettings: boolean; staffUsers: number };
+    message: string;
+  } | null>(null);
+  const [dbLoading, setDbLoading] = useState(false);
+  const [migrationMsg, setMigrationMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  const handleCheckDbHealth = async () => {
+    setDbLoading(true);
+    const result = await checkMongoDBHealthStatus();
+    setDbHealth(result);
+    setDbLoading(false);
+  };
+
+  const handleMigrateToMongoDB = async () => {
+    setDbLoading(true);
+    setMigrationMsg(null);
+    const result = await migrateDataToMongoDB();
+    if (result.success) {
+      setMigrationMsg({
+        type: 'success',
+        text: `Data Migration Complete! ${result.migrated?.courses || 0} Courses, ${result.migrated?.queries || 0} Queries, Site Settings, and ${result.migrated?.staffUsers || 0} Staff Users migrated to MongoDB.`,
+      });
+      handleCheckDbHealth();
+      if (onDataChanged) onDataChanged();
+    } else {
+      setMigrationMsg({
+        type: 'error',
+        text: `Migration Notice: ${result.message}`,
+      });
+    }
+    setDbLoading(false);
+  };
+
+  const handleRefreshSummary = useCallback(async () => {
+    setDbLoading(true);
+    setQueries(getStoredQueries());
+    setCourses(getStoredCourses());
+    setSiteSettings(getStoredSiteSettings());
+    setStaffUsers(getStoredStaffUsers());
+
+    const result = await fetchInitialDataFromMongoDB();
+    if (result) {
+      if (result.queries) setQueries(result.queries);
+      if (result.courses) setCourses(result.courses);
+      if (result.siteSettings) setSiteSettings(result.siteSettings);
+      if (result.staffUsers) setStaffUsers(result.staffUsers);
+    }
+    await handleCheckDbHealth();
+    setDbLoading(false);
+  }, []);
+
+  useEffect(() => {
+    if (isOpen) {
+      queueMicrotask(() => {
+        setSession(getAdminSession());
+        handleRefreshSummary();
+      });
+    }
+  }, [isOpen, handleRefreshSummary]);
+
+  if (!isOpen) return null;
+
+  // Render Login Modal if not authenticated
+  if (!session) {
+    return (
+      <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4">
+        <AdminLoginForm
+          onSuccess={() => {
+            setSession(getAdminSession());
+            setQueries(getStoredQueries());
+            setCourses(getStoredCourses());
+          }}
+          onCancel={onClose}
+        />
+      </div>
+    );
+  }
+
+  const handleLogout = () => {
+    clearAdminSession();
+    setSession(null);
+  };
+
+  const handleUpdatePassword = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (newPassword.length < 6) {
+      setPasswordMsg({ type: 'error', text: 'Password must be at least 6 characters long.' });
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setPasswordMsg({ type: 'error', text: 'New password and confirmation do not match.' });
+      return;
+    }
+
+    setCustomAdminPassword(newPassword);
+    setPasswordMsg({ type: 'success', text: 'Admin password updated successfully! Use your new password for future logins.' });
+    setNewPassword('');
+    setConfirmPassword('');
+  };
+
+  // Query handlers
+  const handleUpdateQueryStatus = (id: string, newStatus: StudentQuery['status']) => {
+    const updated = queries.map((q) => (q.id === id ? { ...q, status: newStatus } : q));
+    setQueries(updated);
+    saveStoredQueries(updated);
+    if (onDataChanged) onDataChanged();
+  };
+
+  const handleSaveNotes = (id: string) => {
+    const updated = queries.map((q) => (q.id === id ? { ...q, counselorNotes: noteInput } : q));
+    setQueries(updated);
+    saveStoredQueries(updated);
+    setEditingQueryId(null);
+    setNoteInput('');
+    if (onDataChanged) onDataChanged();
+  };
+
+  const handleDeleteQuery = (id: string) => {
+    if (!confirm('Are you sure you want to delete this student query?')) return;
+    const updated = queries.filter((q) => q.id !== id);
+    setQueries(updated);
+    saveStoredQueries(updated);
+    if (onDataChanged) onDataChanged();
+  };
+
+  // Course handlers
+  const handleToggleCourseActive = (id: string) => {
+    const updated = courses.map((c) => (c.id === id ? { ...c, isActive: !c.isActive } : c));
+    setCourses(updated);
+    saveStoredCourses(updated);
+    if (onDataChanged) onDataChanged();
+  };
+
+  const handleDeleteCourse = (id: string) => {
+    if (!confirm('Are you sure you want to delete this course listing?')) return;
+    const updated = courses.filter((c) => c.id !== id);
+    setCourses(updated);
+    saveStoredCourses(updated);
+    if (onDataChanged) onDataChanged();
+  };
+
+  const handleOpenCourseModal = (courseToEdit?: Course) => {
+    if (courseToEdit) {
+      setEditingCourse(courseToEdit);
+      setCourseForm({
+        title: courseToEdit.title,
+        category: courseToEdit.category,
+        duration: courseToEdit.duration,
+        eligibility: courseToEdit.eligibility,
+        description: courseToEdit.description,
+        careerProspects: courseToEdit.careerProspects.join(', '),
+        popularInstitutions: courseToEdit.popularInstitutions || '',
+      });
+    } else {
+      setEditingCourse(null);
+      setCourseForm({
+        title: '',
+        category: 'Medical',
+        duration: '3 Years',
+        eligibility: '',
+        description: '',
+        careerProspects: 'Career 1, Career 2',
+        popularInstitutions: '',
+      });
+    }
+    setShowCourseModal(true);
+  };
+
+  const handleSaveCourse = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!courseForm.title) return;
+
+    const careersArr = courseForm.careerProspects
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    if (editingCourse) {
+      const updated = courses.map((c) =>
+        c.id === editingCourse.id
+          ? {
+              ...c,
+              title: courseForm.title,
+              category: courseForm.category,
+              duration: courseForm.duration,
+              eligibility: courseForm.eligibility,
+              description: courseForm.description,
+              careerProspects: careersArr,
+              popularInstitutions: courseForm.popularInstitutions,
+            }
+          : c
+      );
+      setCourses(updated);
+      saveStoredCourses(updated);
+    } else {
+      const newCourse: Course = {
+        id: `c-${Date.now()}`,
+        title: courseForm.title,
+        category: courseForm.category,
+        duration: courseForm.duration,
+        eligibility: courseForm.eligibility,
+        description: courseForm.description,
+        careerProspects: careersArr,
+        popularInstitutions: courseForm.popularInstitutions,
+        isActive: true,
+      };
+      const updated = [newCourse, ...courses];
+      setCourses(updated);
+      saveStoredCourses(updated);
+    }
+
+    setShowCourseModal(false);
+    if (onDataChanged) onDataChanged();
+  };
+
+  const handleExportCSV = () => {
+    const headers = ['ID', 'Name', 'Mobile', 'Email', 'Course Interested', 'Qualification', 'Service Needed', 'Status', 'Date', 'Message', 'Notes'];
+    const rows = queries.map((q) => [
+      q.id,
+      `"${q.name}"`,
+      `"${q.mobile}"`,
+      `"${q.email}"`,
+      `"${q.courseInterested}"`,
+      `"${q.currentQualification}"`,
+      `"${q.serviceNeeded}"`,
+      `"${q.status}"`,
+      `"${q.createdAt}"`,
+      `"${q.message.replace(/"/g, '""')}"`,
+      `"${(q.counselorNotes || '').replace(/"/g, '""')}"`,
+    ]);
+
+    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map((e) => e.join(','))].join('\n');
+    const encodedUri = encodeURI(csvContent);
+    const link = document.createElement('a');
+    link.setAttribute('href', encodedUri);
+    link.setAttribute('download', `Angel_Institute_Leads_${new Date().toISOString().slice(0, 10)}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  const handleResetDefaults = () => {
+    if (!confirm('Are you sure you want to reset all courses, CMS text, and queries to initial seed dataset?')) return;
+    resetDataToSeed();
+    setQueries(getStoredQueries());
+    setCourses(getStoredCourses());
+    setSiteSettings(getStoredSiteSettings());
+    setStaffUsers(getStoredStaffUsers());
+    if (onDataChanged) onDataChanged();
+  };
+
+  const handleSaveCMS = (e: React.FormEvent) => {
+    e.preventDefault();
+    saveStoredSiteSettings(siteSettings);
+    setCmsSaveMsg({ type: 'success', text: 'CMS site content, hero text, helpline details, and theme color updated live across the website!' });
+    if (onDataChanged) onDataChanged();
+    setTimeout(() => setCmsSaveMsg(null), 3500);
+  };
+
+  const handleToggleStaffPermission = (staffId: string, permKey: keyof StaffUser['permissions']) => {
+    const updated = staffUsers.map((u) => {
+      if (u.id === staffId) {
+        return {
+          ...u,
+          permissions: {
+            ...u.permissions,
+            [permKey]: !u.permissions[permKey],
+          },
+        };
+      }
+      return u;
+    });
+    setStaffUsers(updated);
+    saveStoredStaffUsers(updated);
+    if (onDataChanged) onDataChanged();
+  };
+
+  const handleAddStaffUser = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!staffForm.name || !staffForm.username) return;
+
+    const newUser: StaffUser = {
+      id: `staff-${Date.now()}`,
+      name: staffForm.name,
+      username: staffForm.username.toLowerCase().replace(/\s+/g, '_'),
+      email: staffForm.email || `${staffForm.username}@aierf.in`,
+      role: staffForm.role,
+      permissions: {
+        canManageLeads: true,
+        canManageCourses: staffForm.role === 'Administrator' || staffForm.role === 'Academic Director',
+        canManageMedia: true,
+        canManageSiteContent: staffForm.role === 'Administrator' || staffForm.role === 'Academic Director',
+        canManageStaff: staffForm.role === 'Administrator',
+      },
+      createdAt: new Date().toISOString().slice(0, 10),
+    };
+
+    const updated = [...staffUsers, newUser];
+    setStaffUsers(updated);
+    saveStoredStaffUsers(updated);
+    setShowStaffModal(false);
+    setStaffForm({ name: '', username: '', email: '', role: 'Senior Counsellor' });
+    if (onDataChanged) onDataChanged();
+  };
+
+  const handleDeleteStaffUser = (staffId: string) => {
+    if (staffUsers.length <= 1) {
+      alert('Cannot delete the primary administrator account.');
+      return;
+    }
+    if (!confirm('Are you sure you want to remove this staff account?')) return;
+    const updated = staffUsers.filter((u) => u.id !== staffId);
+    setStaffUsers(updated);
+    saveStoredStaffUsers(updated);
+    if (onDataChanged) onDataChanged();
+  };
+
+  // Filtered queries
+  const filteredQueries = queries.filter((q) => {
+    const matchesSearch =
+      q.name.toLowerCase().includes(querySearch.toLowerCase()) ||
+      q.mobile.toLowerCase().includes(querySearch.toLowerCase()) ||
+      q.courseInterested.toLowerCase().includes(querySearch.toLowerCase()) ||
+      q.email.toLowerCase().includes(querySearch.toLowerCase());
+
+    const matchesStatus = queryStatusFilter === 'All' || q.status === queryStatusFilter;
+    const matchesService = queryServiceFilter === 'All' || q.serviceNeeded === queryServiceFilter;
+
+    return matchesSearch && matchesStatus && matchesService;
+  });
+
+  // Metrics
+  const totalQueries = queries.length;
+  const newQueries = queries.filter((q) => q.status === 'New').length;
+  const approvedQueries = queries.filter((q) => q.status === 'Approved').length;
+  const loanQueries = queries.filter((q) => q.serviceNeeded === 'Education Loan' || q.serviceNeeded === 'Student Credit Card').length;
+
+  return (
+    <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-2 sm:p-4 overflow-y-auto">
+      <div className="bg-white w-full max-w-6xl rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[92vh]">
+        
+        {/* Admin Header */}
+        <div className="bg-slate-900 text-white px-6 py-4 flex items-center justify-between border-b border-slate-800 shrink-0">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-amber-500 text-slate-950 flex items-center justify-center font-black">
+              <LayoutDashboard className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h2 className="text-base font-extrabold text-white">
+                  Angel Institute — Management Panel
+                </h2>
+                <span className="bg-amber-400 text-slate-950 text-[10px] font-bold px-2 py-0.5 rounded-full">
+                  ADMIN PORTAL
+                </span>
+              </div>
+              <p className="text-xs text-slate-400">
+                Manage student inquiries, course catalog, loan/scholarship status & applications
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3">
+            {session && (
+              <div className="hidden sm:flex items-center gap-2 bg-slate-800 border border-slate-700/80 px-3 py-1.5 rounded-xl text-xs">
+                <UserCheck className="w-4 h-4 text-emerald-400" />
+                <div className="text-left">
+                  <span className="font-bold text-white block leading-tight">{session.user.username}</span>
+                  <span className="text-[10px] text-amber-300 font-medium">{session.user.role}</span>
+                </div>
+              </div>
+            )}
+
+            <button
+              onClick={handleLogout}
+              className="px-3 py-2 rounded-xl bg-rose-600/20 hover:bg-rose-600 text-rose-300 hover:text-white text-xs font-bold transition-all flex items-center gap-1.5 border border-rose-500/30"
+              title="Log Out of Admin Panel"
+            >
+              <LogOut className="w-4 h-4" />
+              <span className="hidden xs:inline">Log Out</span>
+            </button>
+
+            <button
+              onClick={onClose}
+              className="p-2 rounded-xl bg-slate-800 text-slate-300 hover:text-white hover:bg-slate-700 transition-colors"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+        </div>
+
+        {/* Tab Navigation */}
+        <div className="bg-slate-100 border-b border-slate-200 px-6 py-2 flex items-center justify-between overflow-x-auto shrink-0">
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setActiveTab('dashboard')}
+              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
+                activeTab === 'dashboard'
+                  ? 'bg-blue-700 text-white shadow-xs'
+                  : 'text-slate-700 hover:bg-slate-200'
+              }`}
+            >
+              <LayoutDashboard className="w-4 h-4" />
+              <span>Overview</span>
+            </button>
+
+            <button
+              onClick={() => setActiveTab('queries')}
+              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
+                activeTab === 'queries'
+                  ? 'bg-blue-700 text-white shadow-xs'
+                  : 'text-slate-700 hover:bg-slate-200'
+              }`}
+            >
+              <Users className="w-4 h-4" />
+              <span>Student Inquiries</span>
+              {newQueries > 0 && (
+                <span className="bg-red-600 text-white text-[10px] font-bold px-1.5 py-0.2 rounded-full">
+                  {newQueries}
+                </span>
+              )}
+            </button>
+
+            <button
+              onClick={() => setActiveTab('cms')}
+              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
+                activeTab === 'cms'
+                  ? 'bg-blue-700 text-white shadow-xs'
+                  : 'text-slate-700 hover:bg-slate-200'
+              }`}
+            >
+              <Type className="w-4 h-4 text-amber-300" />
+              <span>CMS & Site Content</span>
+            </button>
+
+            <button
+              onClick={() => setActiveTab('courses')}
+              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
+                activeTab === 'courses'
+                  ? 'bg-blue-700 text-white shadow-xs'
+                  : 'text-slate-700 hover:bg-slate-200'
+              }`}
+            >
+              <GraduationCap className="w-4 h-4" />
+              <span>Course Catalog ({courses.length})</span>
+            </button>
+
+            <button
+              onClick={() => setActiveTab('staff')}
+              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
+                activeTab === 'staff'
+                  ? 'bg-blue-700 text-white shadow-xs'
+                  : 'text-slate-700 hover:bg-slate-200'
+              }`}
+            >
+              <Users className="w-4 h-4" />
+              <span>Staff & Roles ({staffUsers.length})</span>
+            </button>
+
+            <button
+              onClick={() => setActiveTab('settings')}
+              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
+                activeTab === 'settings'
+                  ? 'bg-blue-700 text-white shadow-xs'
+                  : 'text-slate-700 hover:bg-slate-200'
+              }`}
+            >
+              <KeyRound className="w-4 h-4" />
+              <span>Security & Passwords</span>
+            </button>
+          </div>
+
+          <button
+            onClick={handleExportCSV}
+            className="bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold px-3 py-1.5 rounded-lg flex items-center gap-1.5 shadow-xs transition-colors hidden sm:flex"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>Export CSV</span>
+          </button>
+        </div>
+
+        {/* Tab Body Content */}
+        <div className="p-6 overflow-y-auto flex-1 bg-slate-50">
+          
+          {/* Dashboard Tab */}
+          {activeTab === 'dashboard' && (
+            <div className="space-y-6">
+
+              {/* Header Banner & Live Connectivity Bar */}
+              <div className="bg-gradient-to-r from-slate-900 via-blue-950 to-slate-900 text-white p-6 rounded-2xl shadow-md border border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div>
+                  <div className="flex items-center gap-2 mb-1">
+                    <span className="bg-blue-500/20 text-blue-300 text-[10px] font-extrabold px-2.5 py-0.5 rounded-full border border-blue-400/30">
+                      LIVE SYSTEM DASHBOARD
+                    </span>
+                    {dbHealth?.connected ? (
+                      <span className="bg-emerald-500/20 text-emerald-300 text-[10px] font-extrabold px-2.5 py-0.5 rounded-full border border-emerald-400/30 flex items-center gap-1">
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                        MongoDB Connected ({dbHealth.dbName})
+                      </span>
+                    ) : (
+                      <span className="bg-amber-500/20 text-amber-300 text-[10px] font-extrabold px-2.5 py-0.5 rounded-full border border-amber-400/30">
+                        Local Persistence Active
+                      </span>
+                    )}
+                  </div>
+                  <h2 className="text-xl font-black tracking-tight text-white">
+                    Executive Summary & Operational Portal
+                  </h2>
+                  <p className="text-xs text-slate-300 mt-1">
+                    Real-time monitoring of student queries, course directory, CMS configurations, and staff assignments.
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    onClick={handleRefreshSummary}
+                    disabled={dbLoading}
+                    className="bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold px-3.5 py-2 rounded-xl flex items-center gap-2 border border-slate-700 transition-colors disabled:opacity-50"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${dbLoading ? 'animate-spin' : ''}`} />
+                    <span>Sync & Refresh Data</span>
+                  </button>
+
+                  <button
+                    onClick={handleExportCSV}
+                    className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold px-3.5 py-2 rounded-xl flex items-center gap-1.5 shadow-xs transition-colors"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>Export Leads CSV</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Key Summary Cards (4 Cards Grid) */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+
+                {/* Card 1: Student Inquiries */}
+                <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs hover:border-blue-300 transition-all flex flex-col justify-between">
+                  <div>
+                    <div className="flex items-center justify-between mb-3">
+                      <span className="text-[11px] font-extrabold uppercase tracking-wide text-slate-500">Total Student Queries</span>
+                      <div className="w-9 h-9 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center font-bold">
+                        <Users className="w-4 h-4" />
+                      </div>
+                    </div>
+                    <div className="flex items-baseline gap-2">
+                      <span className="text-3xl font-black text-slate-900">{totalQueries}</span>
+                      <span className="text-xs text-slate-500 font-medium">applications</span>
+                    </div>
+                  </div>
+
+                  <div className="pt-4 border-t border-slate-100 mt-3 space-y-2">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-slate-600 font-medium flex items-center gap-1">
+                        <span className="w-2 h-2 rounded-full bg-red-500" /> New Leads
+                      </span>
+                      <span className="font-extrabold text-red-600">{newQueries}</span>
+                    </div>
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-slate-600 font-medium flex items-center gap-1">
+                        <span className="w-2 h-2 rounded-full bg-emerald-500" /> Approved
+                      </span>
+                      <span className="font-extrabold text-emerald-600">{approvedQueries}</span>
+                    </div>
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-slate-600 font-medium flex items-center gap-1">
+                        <span className="w-2 h-2 rounded-full bg-amber-500" /> Loan/WBSCC
+                      </span>
+                      <span className="font-extrabold text-amber-700">{loanQueries}</span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Card 2: Active Courses */}
+                <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs hover:border-blue-300 transition-all flex flex-col justify-between">
+                  <div>
+                    <div className="flex items-center justify-between mb-3">
+                      <span className="text-[11px] font-extrabold uppercase tracking-wide text-slate-500">Active Courses</span>
+                      <div className="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold">
+                        <GraduationCap className="w-4 h-4" />
+                      </div>
+                    </div>
+                    <div className="flex items-baseline gap-2">
+                      <span className="text-3xl font-black text-slate-900">
+                        {courses.filter(c => c.isActive !== false).length}
+                      </span>
+                      <span className="text-xs text-slate-500 font-medium">/ {courses.length} total</span>
+                    </div>
+                  </div>
+
+                  <div className="pt-4 border-t border-slate-100 mt-3 space-y-2">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-slate-600 font-medium">Medical & Nursing</span>
+                      <span className="font-extrabold text-slate-800">
+                        {courses.filter(c => c.category === 'Medical' || c.category === 'Nursing').length}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-slate-600 font-medium">Paramedical & Pharmacy</span>
+                      <span className="font-extrabold text-slate-800">
+                        {courses.filter(c => c.category === 'Paramedical' || c.category === 'Pharmacy').length}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-slate-600 font-medium">Engineering & Mgmt</span>
+                      <span className="font-extrabold text-slate-800">
+                        {courses.filter(c => c.category === 'Engineering' || c.category === 'Management').length}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Card 3: CMS & Site Settings */}
+                <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs hover:border-blue-300 transition-all flex flex-col justify-between">
+                  <div>
+                    <div className="flex items-center justify-between mb-3">
+                      <span className="text-[11px] font-extrabold uppercase tracking-wide text-slate-500">CMS & Site Config</span>
+                      <div className="w-9 h-9 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center font-bold">
+                        <Type className="w-4 h-4" />
+                      </div>
+                    </div>
+                    <div className="truncate">
+                      <h4 className="text-sm font-black text-slate-900 truncate" title={siteSettings.instituteName}>
+                        {siteSettings.instituteName || 'Angel Institute'}
+                      </h4>
+                      <p className="text-[11px] text-slate-500 truncate" title={siteSettings.instituteTagline}>
+                        {siteSettings.instituteTagline || 'Educational Research & Foundation'}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="pt-4 border-t border-slate-100 mt-3 space-y-2 text-xs">
+                    <div className="flex items-center justify-between">
+                      <span className="text-slate-600 font-medium truncate max-w-[120px]">Helpline</span>
+                      <span className="font-bold text-blue-700 truncate max-w-[120px]" title={siteSettings.helplinePhone}>
+                        {siteSettings.helplinePhone || '+91 9876543210'}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-slate-600 font-medium">Theme Accent</span>
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-800 capitalize">
+                        {siteSettings.primaryAccentColor || 'blue'}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-slate-600 font-medium">Announcement</span>
+                      <span className="text-emerald-700 font-extrabold text-[10px]">Active</span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Card 4: Staff & Operational Health */}
+                <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs hover:border-blue-300 transition-all flex flex-col justify-between">
+                  <div>
+                    <div className="flex items-center justify-between mb-3">
+                      <span className="text-[11px] font-extrabold uppercase tracking-wide text-slate-500">Staff & System</span>
+                      <div className="w-9 h-9 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center font-bold">
+                        <Building className="w-4 h-4" />
+                      </div>
+                    </div>
+                    <div className="flex items-baseline gap-2">
+                      <span className="text-3xl font-black text-slate-900">{staffUsers.length}</span>
+                      <span className="text-xs text-slate-500 font-medium">team members</span>
+                    </div>
+                  </div>
+
+                  <div className="pt-4 border-t border-slate-100 mt-3 space-y-2 text-xs">
+                    <div className="flex items-center justify-between">
+                      <span className="text-slate-600 font-medium">Database</span>
+                      <span className="font-extrabold text-slate-900">
+                        {dbHealth?.connected ? 'MongoDB' : 'Local Storage'}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-slate-600 font-medium">Active Session</span>
+                      <span className="font-extrabold text-emerald-600 truncate max-w-[100px]">
+                        {session?.user?.username || 'Administrator'}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-slate-600 font-medium">System Status</span>
+                      <span className="text-emerald-600 font-bold flex items-center gap-1">
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" /> Operational
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+              </div>
+
+              {/* Detailed Summary Cards Grid */}
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+                {/* Card A: Recent Student Queries Activity */}
+                <div className="lg:col-span-2 bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4">
+                  <div className="flex items-center justify-between flex-wrap gap-2 pb-2 border-b border-slate-100">
+                    <div>
+                      <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+                        <Users className="w-4 h-4 text-blue-700" />
+                        Recent Student Inquiries Summary
+                      </h3>
+                      <p className="text-[11px] text-slate-500 mt-0.5">
+                        Latest inquiries submitted via application forms, loans, or course details
+                      </p>
+                    </div>
+                    <button
+                      onClick={() => setActiveTab('queries')}
+                      className="text-xs font-bold text-blue-700 hover:text-blue-900 hover:underline flex items-center gap-1"
+                    >
+                      <span>Manage All ({totalQueries})</span>
+                      <span>→</span>
+                    </button>
+                  </div>
+
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left border-collapse">
+                      <thead>
+                        <tr className="border-b border-slate-200 text-[11px] uppercase font-bold text-slate-500 bg-slate-50">
+                          <th className="p-3">Student Name</th>
+                          <th className="p-3">Contact</th>
+                          <th className="p-3">Course</th>
+                          <th className="p-3">Service</th>
+                          <th className="p-3">Status</th>
+                          <th className="p-3">Date</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 text-xs">
+                        {queries.length === 0 ? (
+                          <tr>
+                            <td colSpan={6} className="p-6 text-center text-slate-500 text-xs">
+                              No student queries submitted yet.
+                            </td>
+                          </tr>
+                        ) : (
+                          queries.slice(0, 5).map((q) => (
+                            <tr key={q.id} className="hover:bg-slate-50/80 transition-colors">
+                              <td className="p-3 font-extrabold text-slate-900">{q.name}</td>
+                              <td className="p-3 text-slate-600 font-mono text-[11px]">{q.mobile}</td>
+                              <td className="p-3 font-semibold text-blue-700">{q.courseInterested}</td>
+                              <td className="p-3 text-slate-700">{q.serviceNeeded}</td>
+                              <td className="p-3">
+                                <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                  q.status === 'New' ? 'bg-red-100 text-red-800' :
+                                  q.status === 'Approved' ? 'bg-emerald-100 text-emerald-800' :
+                                  q.status === 'Contacted' ? 'bg-blue-100 text-blue-800' :
+                                  'bg-amber-100 text-amber-800'
+                                }`}>
+                                  {q.status}
+                                </span>
+                              </td>
+                              <td className="p-3 text-slate-500 text-[11px]">
+                                {new Date(q.createdAt).toLocaleDateString()}
+                              </td>
+                            </tr>
+                          ))
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                {/* Card B: Recent Site Settings & CMS Configuration Overview */}
+                <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4 flex flex-col justify-between">
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+                      <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+                        <Type className="w-4 h-4 text-amber-600" />
+                        Site Settings & CMS Overview
+                      </h3>
+                      <button
+                        onClick={() => setActiveTab('cms')}
+                        className="text-xs font-bold text-amber-700 hover:underline"
+                      >
+                        Edit CMS →
+                      </button>
+                    </div>
+
+                    <div className="space-y-3 text-xs">
+                      <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-1">
+                        <span className="text-[10px] uppercase font-bold text-slate-400 block">Hero Title & Subtitle</span>
+                        <p className="font-extrabold text-slate-900 line-clamp-1">{siteSettings.heroTitle || 'No title set'}</p>
+                        <p className="text-slate-600 text-[11px] line-clamp-2">{siteSettings.heroSubtitle || 'No subtitle set'}</p>
+                      </div>
+
+                      <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-1.5">
+                        <span className="text-[10px] uppercase font-bold text-slate-400 block">Helpline & Contacts</span>
+                        <div className="flex items-center justify-between text-slate-800 font-semibold">
+                          <span className="flex items-center gap-1 text-[11px]"><Phone className="w-3 h-3 text-blue-600" /> Phone:</span>
+                          <span className="font-mono">{siteSettings.helplinePhone || 'Not set'}</span>
+                        </div>
+                        <div className="flex items-center justify-between text-slate-800 font-semibold">
+                          <span className="flex items-center gap-1 text-[11px]"><Mail className="w-3 h-3 text-blue-600" /> Email:</span>
+                          <span className="font-mono text-[11px]">{siteSettings.helplineEmail || 'Not set'}</span>
+                        </div>
+                      </div>
+
+                      <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-1">
+                        <span className="text-[10px] uppercase font-bold text-slate-400 block">Announcement Bar</span>
+                        <p className="text-slate-800 font-medium line-clamp-2 text-[11px] italic">
+                          &quot;{siteSettings.announcementBar || 'No active announcement'}&quot;
+                        </p>
+                      </div>
+
+                      {siteSettings.emergencyNotice && (
+                        <div className="bg-amber-50 p-3 rounded-xl border border-amber-200 space-y-1 text-amber-900">
+                          <span className="text-[10px] uppercase font-bold text-amber-700 block">Emergency Notice</span>
+                          <p className="font-bold text-[11px] line-clamp-2">{siteSettings.emergencyNotice}</p>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  <button
+                    onClick={() => setActiveTab('cms')}
+                    className="w-full bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold py-2.5 rounded-xl shadow-xs transition-colors flex items-center justify-center gap-2 mt-2"
+                  >
+                    <Palette className="w-3.5 h-3.5 text-amber-400" />
+                    <span>Customize Website Content</span>
+                  </button>
+                </div>
+
+              </div>
+
+              {/* Card C: Active Courses Catalog Overview */}
+              <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4">
+                <div className="flex items-center justify-between flex-wrap gap-2 pb-2 border-b border-slate-100">
+                  <div>
+                    <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+                      <GraduationCap className="w-4 h-4 text-emerald-600" />
+                      Active Courses Directory
+                    </h3>
+                    <p className="text-[11px] text-slate-500 mt-0.5">
+                      Overview of active academic programs, qualification rules, and durations
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => setActiveTab('courses')}
+                    className="text-xs font-bold text-blue-700 hover:underline flex items-center gap-1"
+                  >
+                    <span>Manage Course Catalog ({courses.length})</span>
+                    <span>→</span>
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                  {courses.filter(c => c.isActive !== false).slice(0, 6).map((course) => (
+                    <div
+                      key={course.id}
+                      className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-col justify-between hover:border-slate-300 transition-all space-y-2"
+                    >
+                      <div>
+                        <div className="flex items-center justify-between mb-1">
+                          <span className="px-2 py-0.5 rounded-full text-[9px] font-extrabold bg-blue-100 text-blue-800 uppercase">
+                            {course.category}
+                          </span>
+                          <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200">
+                            Active
+                          </span>
+                        </div>
+                        <h4 className="text-xs font-extrabold text-slate-900 line-clamp-1" title={course.title}>
+                          {course.title}
+                        </h4>
+                        <p className="text-[11px] text-slate-500 mt-0.5 font-medium">
+                          Duration: <span className="text-slate-800 font-bold">{course.duration}</span>
+                        </p>
+                      </div>
+
+                      <div className="pt-2 border-t border-slate-200/60 text-[10px] text-slate-600 truncate">
+                        Eligibility: <span className="font-semibold text-slate-800">{course.eligibility}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+            </div>
+          )}
+
+          {/* Student Queries Manager Tab */}
+          {activeTab === 'queries' && (
+            <div className="space-y-6">
+              
+              {/* Search and Filters */}
+              <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex flex-wrap items-center justify-between gap-3">
+                <div className="relative flex-1 min-w-[200px]">
+                  <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                  <input
+                    type="text"
+                    placeholder="Search by name, mobile, email, or course..."
+                    value={querySearch}
+                    onChange={(e) => setQuerySearch(e.target.value)}
+                    className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-700"
+                  />
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <select
+                    value={queryStatusFilter}
+                    onChange={(e) => setQueryStatusFilter(e.target.value)}
+                    className="px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold text-slate-800"
+                  >
+                    <option value="All">All Statuses</option>
+                    <option value="New">New</option>
+                    <option value="Under Review">Under Review</option>
+                    <option value="Contacted">Contacted</option>
+                    <option value="Approved">Approved</option>
+                    <option value="Closed">Closed</option>
+                  </select>
+
+                  <select
+                    value={queryServiceFilter}
+                    onChange={(e) => setQueryServiceFilter(e.target.value)}
+                    className="px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold text-slate-800"
+                  >
+                    <option value="All">All Services</option>
+                    <option value="Counselling">Counselling</option>
+                    <option value="Education Loan">Education Loan</option>
+                    <option value="Scholarship">Scholarship</option>
+                    <option value="Student Credit Card">Student Credit Card</option>
+                    <option value="Admission Support">Admission Support</option>
+                    <option value="Passport & Visa">Passport & Visa</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Queries Table */}
+              <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse">
+                    <thead>
+                      <tr className="border-b border-slate-200 text-[11px] uppercase font-bold text-slate-500 bg-slate-50">
+                        <th className="p-3.5">Student & Contact</th>
+                        <th className="p-3.5">Course / Qualification</th>
+                        <th className="p-3.5">Service Requested</th>
+                        <th className="p-3.5">Status</th>
+                        <th className="p-3.5">Message / Counsellor Notes</th>
+                        <th className="p-3.5 text-right">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 text-xs">
+                      {filteredQueries.length === 0 ? (
+                        <tr>
+                          <td colSpan={6} className="p-8 text-center text-slate-500">
+                            No student queries found matching your filters.
+                          </td>
+                        </tr>
+                      ) : (
+                        filteredQueries.map((q) => (
+                          <tr key={q.id} className="hover:bg-slate-50/80">
+                            <td className="p-3.5 align-top">
+                              <p className="font-extrabold text-slate-900">{q.name}</p>
+                              <a href={`tel:${q.mobile}`} className="text-blue-700 hover:underline font-semibold text-[11px] block mt-0.5">
+                                {q.mobile}
+                              </a>
+                              <p className="text-[10px] text-slate-500">{q.email}</p>
+                              <p className="text-[10px] text-slate-400 mt-1">{new Date(q.createdAt).toLocaleString()}</p>
+                            </td>
+
+                            <td className="p-3.5 align-top">
+                              <p className="font-bold text-blue-800">{q.courseInterested}</p>
+                              <p className="text-[11px] text-slate-600 mt-0.5">{q.currentQualification}</p>
+                            </td>
+
+                            <td className="p-3.5 align-top">
+                              <span className="px-2 py-1 rounded-md bg-slate-100 text-slate-800 font-extrabold text-[11px]">
+                                {q.serviceNeeded}
+                              </span>
+                            </td>
+
+                            <td className="p-3.5 align-top">
+                              <select
+                                value={q.status}
+                                onChange={(e) => handleUpdateQueryStatus(q.id, e.target.value as any)}
+                                className={`px-2.5 py-1 rounded-lg text-xs font-bold border focus:outline-none ${
+                                  q.status === 'New' ? 'bg-red-50 text-red-800 border-red-200' :
+                                  q.status === 'Approved' ? 'bg-emerald-50 text-emerald-800 border-emerald-200' :
+                                  q.status === 'Contacted' ? 'bg-blue-50 text-blue-800 border-blue-200' :
+                                  'bg-amber-50 text-amber-800 border-amber-200'
+                                }`}
+                              >
+                                <option value="New">New</option>
+                                <option value="Under Review">Under Review</option>
+                                <option value="Contacted">Contacted</option>
+                                <option value="Approved">Approved</option>
+                                <option value="Closed">Closed</option>
+                              </select>
+                            </td>
+
+                            <td className="p-3.5 align-top max-w-xs">
+                              <p className="text-slate-700 italic text-[11px] leading-relaxed">&quot;{q.message}&quot;</p>
+                              
+                              {q.counselorNotes && (
+                                <div className="mt-2 p-2 bg-amber-50 border border-amber-200 rounded-lg text-[11px] text-amber-900">
+                                  <strong>Counsellor Note:</strong> {q.counselorNotes}
+                                </div>
+                              )}
+
+                              {editingQueryId === q.id ? (
+                                <div className="mt-2 space-y-1">
+                                  <textarea
+                                    rows={2}
+                                    placeholder="Add counsellor internal note..."
+                                    value={noteInput}
+                                    onChange={(e) => setNoteInput(e.target.value)}
+                                    className="w-full p-2 border border-slate-300 rounded-lg text-xs text-slate-900"
+                                  />
+                                  <div className="flex items-center gap-1">
+                                    <button
+                                      onClick={() => handleSaveNotes(q.id)}
+                                      className="bg-blue-700 text-white text-[10px] font-bold px-2 py-1 rounded"
+                                    >
+                                      Save Note
+                                    </button>
+                                    <button
+                                      onClick={() => setEditingQueryId(null)}
+                                      className="bg-slate-200 text-slate-800 text-[10px] px-2 py-1 rounded"
+                                    >
+                                      Cancel
+                                    </button>
+                                  </div>
+                                </div>
+                              ) : (
+                                <button
+                                  onClick={() => {
+                                    setEditingQueryId(q.id);
+                                    setNoteInput(q.counselorNotes || '');
+                                  }}
+                                  className="mt-1 text-[10px] text-blue-700 font-bold hover:underline block"
+                                >
+                                  + {q.counselorNotes ? 'Edit' : 'Add'} Counsellor Note
+                                </button>
+                              )}
+                            </td>
+
+                            <td className="p-3.5 align-top text-right space-y-1">
+                              <a
+                                href={`https://wa.me/${q.mobile.replace(/[^0-9]/g, '')}?text=Hello%20${encodeURIComponent(q.name)},%20this%20is%20Angel%20Institute%20regarding%20your%20query%20for%20${encodeURIComponent(q.courseInterested)}.`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 text-[11px] bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-2.5 py-1 rounded-lg transition-colors"
+                              >
+                                <MessageSquare className="w-3 h-3" /> WhatsApp
+                              </a>
+
+                              <button
+                                onClick={() => handleDeleteQuery(q.id)}
+                                className="block ml-auto text-[11px] text-rose-600 hover:text-rose-800 font-bold p-1"
+                                title="Delete Lead"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+            </div>
+          )}
+
+          {/* Courses Manager Tab */}
+          {activeTab === 'courses' && (
+            <div className="space-y-6">
+              
+              <div className="flex items-center justify-between bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
+                <div>
+                  <h3 className="text-sm font-extrabold text-slate-900">Manage Academic Course Catalog</h3>
+                  <p className="text-xs text-slate-500">Add, update eligibility, or hide courses displayed on the public website.</p>
+                </div>
+
+                <button
+                  onClick={() => handleOpenCourseModal()}
+                  className="bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold px-4 py-2 rounded-xl flex items-center gap-1.5 shadow-xs"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>Add New Course</span>
+                </button>
+              </div>
+
+              {/* Course Grid */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {courses.map((c) => (
+                  <div key={c.id} className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs flex flex-col justify-between space-y-3">
+                    <div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded bg-blue-100 text-blue-900">
+                          {c.category}
+                        </span>
+                        <span className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full ${
+                          c.isActive ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'
+                        }`}>
+                          {c.isActive ? 'ACTIVE ON SITE' : 'HIDDEN'}
+                        </span>
+                      </div>
+
+                      <h4 className="text-sm font-extrabold text-slate-900 mt-2">{c.title}</h4>
+                      <p className="text-xs text-slate-500 font-medium">Duration: {c.duration}</p>
+                      <p className="text-xs text-slate-600 mt-1 leading-snug">{c.description}</p>
+                      
+                      <div className="mt-2 p-2 bg-slate-50 rounded-lg text-[11px] text-slate-700">
+                        <strong>Eligibility:</strong> {c.eligibility}
+                      </div>
+                    </div>
+
+                    <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
+                      <button
+                        onClick={() => handleToggleCourseActive(c.id)}
+                        className={`text-xs font-bold px-3 py-1 rounded-lg ${
+                          c.isActive ? 'bg-amber-100 text-amber-900' : 'bg-emerald-100 text-emerald-900'
+                        }`}
+                      >
+                        {c.isActive ? 'Hide Course' : 'Publish Course'}
+                      </button>
+
+                      <div className="flex items-center gap-1">
+                        <button
+                          onClick={() => handleOpenCourseModal(c)}
+                          className="p-1.5 text-blue-700 hover:bg-blue-50 rounded-lg"
+                        >
+                          <Edit className="w-4 h-4" />
+                        </button>
+                        <button
+                          onClick={() => handleDeleteCourse(c.id)}
+                          className="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+            </div>
+          )}
+
+          {/* CMS & Content Customizer Tab */}
+          {activeTab === 'cms' && (
+            <div className="space-y-6">
+              <div className="bg-gradient-to-r from-blue-900 via-indigo-900 to-slate-900 p-6 rounded-2xl text-white shadow-lg border border-blue-800 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <Sparkles className="w-5 h-5 text-amber-400" />
+                    <h3 className="text-lg font-black text-white">Simple CMS & Website Live Customizer</h3>
+                  </div>
+                  <p className="text-xs text-blue-200">
+                    Changes made here directly update text copy, helpline contacts, announcement notices, background photos, and primary theme colors across the public application.
+                  </p>
+                </div>
+                <div className="bg-white/10 backdrop-blur-xs px-4 py-2 rounded-xl text-xs font-semibold text-amber-300 border border-white/20 self-start md:self-center">
+                  Live Editing Mode Active
+                </div>
+              </div>
+
+              {cmsSaveMsg && (
+                <div className={`p-4 rounded-xl text-xs font-bold flex items-center gap-2 shadow-xs border ${
+                  cmsSaveMsg.type === 'success' ? 'bg-emerald-50 text-emerald-900 border-emerald-300' : 'bg-rose-50 text-rose-900 border-rose-300'
+                }`}>
+                  <CheckCircle className="w-4 h-4 shrink-0" />
+                  <span>{cmsSaveMsg.text}</span>
+                </div>
+              )}
+
+              <form onSubmit={handleSaveCMS} className="space-y-6">
+                
+                {/* 1. Main Banner & Hero Content */}
+                <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4">
+                  <div className="flex items-center gap-2 text-slate-900 font-extrabold pb-3 border-b border-slate-100">
+                    <Type className="w-5 h-5 text-blue-700" />
+                    <h4 className="text-sm uppercase tracking-wider text-slate-800">1. Hero Title & Subtitle Copy</h4>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+                    <div>
+                      <label className="block font-bold text-slate-800 mb-1">Institute Display Name *</label>
+                      <input
+                        type="text"
+                        required
+                        value={siteSettings.instituteName}
+                        onChange={(e) => setSiteSettings({ ...siteSettings, instituteName: e.target.value })}
+                        className="w-full p-2.5 border border-slate-300 rounded-xl font-bold text-slate-900 bg-slate-50 focus:bg-white"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block font-bold text-slate-800 mb-1">Sub-Tagline *</label>
+                      <input
+                        type="text"
+                        required
+                        value={siteSettings.instituteTagline}
+                        onChange={(e) => setSiteSettings({ ...siteSettings, instituteTagline: e.target.value })}
+                        className="w-full p-2.5 border border-slate-300 rounded-xl font-medium text-slate-900 bg-slate-50 focus:bg-white"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block font-bold text-slate-800 mb-1 text-xs">Hero Main Headline *</label>
+                    <input
+                      type="text"
+                      required
+                      value={siteSettings.heroTitle}
+                      onChange={(e) => setSiteSettings({ ...siteSettings, heroTitle: e.target.value })}
+                      className="w-full p-2.5 border border-slate-300 rounded-xl font-bold text-slate-900 text-sm bg-slate-50 focus:bg-white"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block font-bold text-slate-800 mb-1 text-xs">Hero Detailed Subtitle *</label>
+                    <textarea
+                      rows={3}
+                      required
+                      value={siteSettings.heroSubtitle}
+                      onChange={(e) => setSiteSettings({ ...siteSettings, heroSubtitle: e.target.value })}
+                      className="w-full p-2.5 border border-slate-300 rounded-xl text-xs text-slate-900 bg-slate-50 focus:bg-white leading-relaxed"
+                    />
+                  </div>
+                </div>
+
+                {/* 2. Top Bar Notice & Emergency Helpline */}
+                <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4">
+                  <div className="flex items-center gap-2 text-slate-900 font-extrabold pb-3 border-b border-slate-100">
+                    <Globe className="w-5 h-5 text-emerald-700" />
+                    <h4 className="text-sm uppercase tracking-wider text-slate-800">2. Announcement Bar & Emergency Helpline</h4>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+                    <div>
+                      <label className="block font-bold text-slate-800 mb-1">Top Announcement Notice *</label>
+                      <input
+                        type="text"
+                        required
+                        value={siteSettings.announcementBar}
+                        onChange={(e) => setSiteSettings({ ...siteSettings, announcementBar: e.target.value })}
+                        className="w-full p-2.5 border border-slate-300 rounded-xl text-slate-900 bg-slate-50 focus:bg-white"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block font-bold text-slate-800 mb-1">Helpline Phone Number(s) *</label>
+                      <input
+                        type="text"
+                        required
+                        value={siteSettings.helplinePhone}
+                        onChange={(e) => setSiteSettings({ ...siteSettings, helplinePhone: e.target.value })}
+                        className="w-full p-2.5 border border-slate-300 rounded-xl font-semibold text-slate-900 bg-slate-50 focus:bg-white"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block font-bold text-slate-800 mb-1">Official Helpline Email *</label>
+                      <input
+                        type="email"
+                        required
+                        value={siteSettings.helplineEmail}
+                        onChange={(e) => setSiteSettings({ ...siteSettings, helplineEmail: e.target.value })}
+                        className="w-full p-2.5 border border-slate-300 rounded-xl text-slate-900 bg-slate-50 focus:bg-white"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block font-bold text-slate-800 mb-1">Emergency Seminar Notice</label>
+                      <input
+                        type="text"
+                        value={siteSettings.emergencyNotice}
+                        onChange={(e) => setSiteSettings({ ...siteSettings, emergencyNotice: e.target.value })}
+                        className="w-full p-2.5 border border-slate-300 rounded-xl text-slate-900 bg-slate-50 focus:bg-white"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* 3. Hero Campus Photo & Theme Accent Palette */}
+                <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4">
+                  <div className="flex items-center gap-2 text-slate-900 font-extrabold pb-3 border-b border-slate-100">
+                    <Palette className="w-5 h-5 text-amber-600" />
+                    <h4 className="text-sm uppercase tracking-wider text-slate-800">3. Photos & Primary Theme Accent Palette</h4>
+                  </div>
+
+                  <div className="space-y-4 text-xs">
+                    <div>
+                      <label className="block font-bold text-slate-800 mb-1">Hero Background Campus Photo URL</label>
+                      <input
+                        type="url"
+                        value={siteSettings.heroImageUrl}
+                        onChange={(e) => setSiteSettings({ ...siteSettings, heroImageUrl: e.target.value })}
+                        className="w-full p-2.5 border border-slate-300 rounded-xl text-slate-900 bg-slate-50 focus:bg-white"
+                        placeholder="https://images.unsplash.com/..."
+                      />
+                      {siteSettings.heroImageUrl && (
+                        <div className="mt-2 relative h-32 rounded-xl overflow-hidden border border-slate-200 bg-slate-100">
+                          <img 
+                            src={siteSettings.heroImageUrl} 
+                            alt="Hero Preview" 
+                            className="w-full h-full object-cover"
+                          />
+                          <span className="absolute bottom-2 right-2 bg-slate-900/80 text-white text-[10px] px-2 py-0.5 rounded-md backdrop-blur-xs font-semibold">
+                            Photo Preview
+                          </span>
+                        </div>
+                      )}
+                    </div>
+
+                    <div>
+                      <label className="block font-bold text-slate-800 mb-2">Select Primary Theme Accent</label>
+                      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3">
+                        {[
+                          { id: 'blue', label: 'Trust Blue', class: 'bg-blue-600 text-white' },
+                          { id: 'emerald', label: 'Emerald Green', class: 'bg-emerald-600 text-white' },
+                          { id: 'indigo', label: 'Royal Indigo', class: 'bg-indigo-600 text-white' },
+                          { id: 'amber', label: 'Warm Gold', class: 'bg-amber-500 text-slate-950' },
+                          { id: 'rose', label: 'Crimson Red', class: 'bg-rose-600 text-white' },
+                          { id: 'slate', label: 'Dark Slate', class: 'bg-slate-800 text-white' },
+                        ].map((colorOption) => (
+                          <button
+                            key={colorOption.id}
+                            type="button"
+                            onClick={() => setSiteSettings({ ...siteSettings, primaryAccentColor: colorOption.id as any })}
+                            className={`p-3 rounded-xl border flex flex-col items-center justify-center gap-2 transition-all ${
+                              siteSettings.primaryAccentColor === colorOption.id
+                                ? 'border-blue-600 ring-2 ring-blue-600/30 bg-blue-50/50 font-bold'
+                                : 'border-slate-200 hover:border-slate-300 bg-white'
+                            }`}
+                          >
+                            <div className={`w-6 h-6 rounded-full ${colorOption.class} shadow-xs flex items-center justify-center`}>
+                              {siteSettings.primaryAccentColor === colorOption.id && <Check className="w-3.5 h-3.5" />}
+                            </div>
+                            <span className="text-[11px] text-slate-800 font-semibold">{colorOption.label}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Save CMS Form Submit Button */}
+                <div className="flex items-center justify-end gap-3 pt-2">
+                  <button
+                    type="submit"
+                    className="bg-blue-700 hover:bg-blue-800 text-white text-sm font-extrabold px-6 py-3 rounded-xl shadow-md hover:shadow-lg transition-all flex items-center gap-2"
+                  >
+                    <CheckCircle className="w-4 h-4" />
+                    <span>Publish CMS & Content Updates</span>
+                  </button>
+                </div>
+
+              </form>
+            </div>
+          )}
+
+          {/* Staff & Role Permissions Tab */}
+          {activeTab === 'staff' && (
+            <div className="space-y-6">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-slate-200 shadow-xs">
+                <div>
+                  <h3 className="text-base font-extrabold text-slate-900 flex items-center gap-2">
+                    <Users className="w-5 h-5 text-blue-700" />
+                    Staff Accounts & CMS Permissions
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-1">
+                    Manage counselor and administrator access rights for editing course catalog, lead student management, media vault, and live CMS copy.
+                  </p>
+                </div>
+                <button
+                  onClick={() => setShowStaffModal(true)}
+                  className="bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold px-4 py-2.5 rounded-xl flex items-center gap-2 shrink-0 transition-colors"
+                >
+                  <UserPlus className="w-4 h-4" />
+                  <span>Add Staff Account</span>
+                </button>
+              </div>
+
+              {/* Staff Table */}
+              <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="bg-slate-100 text-slate-700 font-bold border-b border-slate-200">
+                        <th className="p-3.5">Staff User</th>
+                        <th className="p-3.5">Role</th>
+                        <th className="p-3.5">Leads Access</th>
+                        <th className="p-3.5">Course CMS</th>
+                        <th className="p-3.5">Media CMS</th>
+                        <th className="p-3.5">Site Content CMS</th>
+                        <th className="p-3.5 text-right">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {staffUsers.map((user) => (
+                        <tr key={user.id} className="hover:bg-slate-50/80 transition-colors">
+                          <td className="p-3.5 font-bold text-slate-900">
+                            <div className="flex items-center gap-2">
+                              <div className="w-8 h-8 rounded-full bg-slate-900 text-amber-300 font-bold flex items-center justify-center text-xs">
+                                {user.name.charAt(0)}
+                              </div>
+                              <div>
+                                <span className="block">{user.name}</span>
+                                <span className="text-[10px] text-slate-500 font-medium">@{user.username} • {user.email}</span>
+                              </div>
+                            </div>
+                          </td>
+
+                          <td className="p-3.5 font-semibold text-slate-800">
+                            <span className="bg-slate-100 border border-slate-200 text-slate-700 px-2.5 py-1 rounded-lg text-[11px]">
+                              {user.role}
+                            </span>
+                          </td>
+
+                          <td className="p-3.5">
+                            <input
+                              type="checkbox"
+                              checked={user.permissions.canManageLeads}
+                              onChange={() => handleToggleStaffPermission(user.id, 'canManageLeads')}
+                              className="w-4 h-4 text-blue-600 rounded-sm cursor-pointer"
+                            />
+                          </td>
+
+                          <td className="p-3.5">
+                            <input
+                              type="checkbox"
+                              checked={user.permissions.canManageCourses}
+                              onChange={() => handleToggleStaffPermission(user.id, 'canManageCourses')}
+                              className="w-4 h-4 text-blue-600 rounded-sm cursor-pointer"
+                            />
+                          </td>
+
+                          <td className="p-3.5">
+                            <input
+                              type="checkbox"
+                              checked={user.permissions.canManageMedia}
+                              onChange={() => handleToggleStaffPermission(user.id, 'canManageMedia')}
+                              className="w-4 h-4 text-blue-600 rounded-sm cursor-pointer"
+                            />
+                          </td>
+
+                          <td className="p-3.5">
+                            <input
+                              type="checkbox"
+                              checked={user.permissions.canManageSiteContent}
+                              onChange={() => handleToggleStaffPermission(user.id, 'canManageSiteContent')}
+                              className="w-4 h-4 text-blue-600 rounded-sm cursor-pointer"
+                            />
+                          </td>
+
+                          <td className="p-3.5 text-right">
+                            <button
+                              onClick={() => handleDeleteStaffUser(user.id)}
+                              className="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
+                              title="Delete User"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Settings & Reset Tab */}
+          {activeTab === 'settings' && (
+            <div className="space-y-6 max-w-2xl mx-auto">
+              {/* Security & Admin Password Update */}
+              <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4">
+                <div className="flex items-center gap-2 text-slate-900 font-extrabold">
+                  <KeyRound className="w-5 h-5 text-blue-700" />
+                  <h3 className="text-base">Change Admin Password</h3>
+                </div>
+                <p className="text-xs text-slate-600 leading-relaxed">
+                  Update the password required for entering the Admin Management Portal.
+                </p>
+
+                {passwordMsg && (
+                  <div
+                    className={`text-xs p-3 rounded-xl border font-medium ${
+                      passwordMsg.type === 'success'
+                        ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                        : 'bg-rose-50 text-rose-800 border-rose-200'
+                    }`}
+                  >
+                    {passwordMsg.text}
+                  </div>
+                )}
+
+                <form onSubmit={handleUpdatePassword} className="space-y-3 text-xs">
+                  <div>
+                    <label className="block font-bold text-slate-800 mb-1">New Password *</label>
+                    <input
+                      type="password"
+                      required
+                      minLength={6}
+                      placeholder="At least 6 characters"
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      className="w-full p-2.5 border border-slate-300 rounded-xl text-slate-900 focus:ring-2 focus:ring-blue-500 focus:outline-hidden"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block font-bold text-slate-800 mb-1">Confirm New Password *</label>
+                    <input
+                      type="password"
+                      required
+                      minLength={6}
+                      placeholder="Repeat new password"
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      className="w-full p-2.5 border border-slate-300 rounded-xl text-slate-900 focus:ring-2 focus:ring-blue-500 focus:outline-hidden"
+                    />
+                  </div>
+
+                  <button
+                    type="submit"
+                    className="bg-blue-700 hover:bg-blue-800 text-white font-bold px-4 py-2.5 rounded-xl transition-colors shadow-xs"
+                  >
+                    Update Admin Password
+                  </button>
+                </form>
+              </div>
+
+              {/* MongoDB Database Status & Migration Card */}
+              <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4">
+                <div className="flex items-center justify-between flex-wrap gap-2">
+                  <div className="flex items-center gap-2">
+                    <Building className="w-5 h-5 text-blue-700" />
+                    <h3 className="text-base font-extrabold text-slate-900">MongoDB Persistence & Data Migration</h3>
+                  </div>
+                  {dbHealth?.connected ? (
+                    <span className="bg-emerald-100 text-emerald-800 text-xs font-bold px-3 py-1 rounded-full border border-emerald-300 flex items-center gap-1.5">
+                      <span className="w-2 h-2 rounded-full bg-emerald-600 animate-pulse" />
+                      MongoDB Active ({dbHealth.dbName})
+                    </span>
+                  ) : (
+                    <span className="bg-amber-100 text-amber-800 text-xs font-bold px-3 py-1 rounded-full border border-amber-300 flex items-center gap-1.5">
+                      <span className="w-2 h-2 rounded-full bg-amber-600" />
+                      Local Storage Mode
+                    </span>
+                  )}
+                </div>
+
+                <p className="text-xs text-slate-600 leading-relaxed">
+                  {dbHealth?.message || 'Check connection status or migrate local data (courses, leads, CMS settings, staff accounts) directly into MongoDB.'}
+                </p>
+
+                {/* DB Counts Grid */}
+                {dbHealth?.counts && (
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200 text-xs">
+                    <div>
+                      <span className="text-[10px] text-slate-500 block font-semibold">Courses in DB</span>
+                      <span className="text-sm font-black text-slate-900">{dbHealth.counts.courses}</span>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-slate-500 block font-semibold">Student Queries</span>
+                      <span className="text-sm font-black text-slate-900">{dbHealth.counts.queries}</span>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-slate-500 block font-semibold">CMS Config</span>
+                      <span className="text-sm font-black text-slate-900">{dbHealth.counts.siteSettings ? 'Synced' : 'Default'}</span>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-slate-500 block font-semibold">Staff Accounts</span>
+                      <span className="text-sm font-black text-slate-900">{dbHealth.counts.staffUsers}</span>
+                    </div>
+                  </div>
+                )}
+
+                {/* Migration Feedback Banner */}
+                {migrationMsg && (
+                  <div className={`p-3.5 rounded-xl text-xs font-bold flex items-center gap-2 border ${
+                    migrationMsg.type === 'success' ? 'bg-emerald-50 text-emerald-900 border-emerald-300' : 'bg-amber-50 text-amber-900 border-amber-300'
+                  }`}>
+                    <CheckCircle className="w-4 h-4 shrink-0" />
+                    <span>{migrationMsg.text}</span>
+                  </div>
+                )}
+
+                {/* Migration Actions */}
+                <div className="flex items-center gap-3 pt-1 flex-wrap">
+                  <button
+                    onClick={handleCheckDbHealth}
+                    disabled={dbLoading}
+                    className="bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold px-4 py-2.5 rounded-xl flex items-center gap-2 border border-slate-300 transition-colors disabled:opacity-50"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${dbLoading ? 'animate-spin' : ''}`} />
+                    <span>Check MongoDB Health</span>
+                  </button>
+
+                  <button
+                    onClick={handleMigrateToMongoDB}
+                    disabled={dbLoading}
+                    className="bg-blue-700 hover:bg-blue-800 text-white text-xs font-extrabold px-5 py-2.5 rounded-xl flex items-center gap-2 shadow-xs transition-colors disabled:opacity-50"
+                  >
+                    <Sparkles className="w-4 h-4 text-amber-300" />
+                    <span>{dbLoading ? 'Migrating...' : 'Migrate Data to MongoDB'}</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Clerk SSO Integration Card */}
+              <div className="bg-slate-900 text-white p-6 rounded-2xl border border-slate-800 shadow-xs space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Layers className="w-5 h-5 text-purple-400" />
+                    <h3 className="text-base font-extrabold text-white">Clerk SSO / OAuth Authentication</h3>
+                  </div>
+                  <span className="bg-purple-500/20 text-purple-300 text-[10px] font-bold px-2.5 py-0.5 rounded-full border border-purple-500/30">
+                    SaaS Integration Ready
+                  </span>
+                </div>
+                <p className="text-xs text-slate-300 leading-relaxed">
+                  The application is integrated with <code className="text-amber-300 bg-slate-800 px-1.5 py-0.5 rounded">@clerk/nextjs</code>. To enable Clerk cloud authentication (Google, Github, Apple, Passkeys), set <code className="text-amber-300 bg-slate-800 px-1.5 py-0.5 rounded">NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY</code> and <code className="text-amber-300 bg-slate-800 px-1.5 py-0.5 rounded">CLERK_SECRET_KEY</code> in your environment parameters.
+                </p>
+              </div>
+
+              {/* Export & Backup */}
+              <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4">
+                <h3 className="text-base font-extrabold text-slate-900">Export & Backup Options</h3>
+                <p className="text-xs text-slate-600 leading-relaxed">
+                  Export all student leads and inquiries as a formatted CSV file for Excel / CRM imports.
+                </p>
+
+                <button
+                  onClick={handleExportCSV}
+                  className="bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold px-5 py-3 rounded-xl flex items-center gap-2 shadow-sm"
+                >
+                  <Download className="w-4 h-4" />
+                  <span>Download Student Leads CSV</span>
+                </button>
+              </div>
+
+              {/* Reset Data */}
+              <div className="bg-white p-6 rounded-2xl border border-rose-200 shadow-xs space-y-4">
+                <h3 className="text-base font-extrabold text-rose-900">Reset Demo Data</h3>
+                <p className="text-xs text-slate-600 leading-relaxed">
+                  Restore default initial courses and student query records in browser storage.
+                </p>
+
+                <button
+                  onClick={handleResetDefaults}
+                  className="bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold px-5 py-3 rounded-xl flex items-center gap-2 shadow-sm"
+                >
+                  <RefreshCw className="w-4 h-4" />
+                  <span>Reset to Default Seed Dataset</span>
+                </button>
+              </div>
+            </div>
+          )}
+
+        </div>
+
+      </div>
+
+      {/* Add / Edit Course Modal */}
+      {showCourseModal && (
+        <div className="fixed inset-0 z-60 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white w-full max-w-md rounded-2xl p-6 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between border-b pb-3">
+              <h3 className="text-sm font-extrabold text-slate-900">
+                {editingCourse ? 'Edit Course Listing' : 'Add New Course'}
+              </h3>
+              <button onClick={() => setShowCourseModal(false)} className="text-slate-400 hover:text-slate-600">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveCourse} className="space-y-3 text-xs">
+              <div>
+                <label className="block font-bold text-slate-800 mb-1">Course Title *</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. B.Sc Nursing"
+                  value={courseForm.title}
+                  onChange={(e) => setCourseForm({ ...courseForm, title: e.target.value })}
+                  className="w-full p-2 border border-slate-300 rounded-lg text-slate-900"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block font-bold text-slate-800 mb-1">Category</label>
+                  <select
+                    value={courseForm.category}
+                    onChange={(e) => setCourseForm({ ...courseForm, category: e.target.value })}
+                    className="w-full p-2 border border-slate-300 rounded-lg text-slate-900"
+                  >
+                    <option value="Medical">Medical</option>
+                    <option value="Nursing">Nursing</option>
+                    <option value="Engineering">Engineering</option>
+                    <option value="Pharmacy">Pharmacy</option>
+                    <option value="Management">Management</option>
+                    <option value="Law">Law</option>
+                    <option value="Paramedical">Paramedical</option>
+                    <option value="IT">IT</option>
+                    <option value="Science">Science</option>
+                    <option value="Commerce">Commerce</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-800 mb-1">Duration</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. 4 Years"
+                    value={courseForm.duration}
+                    onChange={(e) => setCourseForm({ ...courseForm, duration: e.target.value })}
+                    className="w-full p-2 border border-slate-300 rounded-lg text-slate-900"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-800 mb-1">Eligibility</label>
+                <input
+                  type="text"
+                  placeholder="e.g. 10+2 Science (PCB 45%)"
+                  value={courseForm.eligibility}
+                  onChange={(e) => setCourseForm({ ...courseForm, eligibility: e.target.value })}
+                  className="w-full p-2 border border-slate-300 rounded-lg text-slate-900"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-800 mb-1">Description</label>
+                <textarea
+                  rows={2}
+                  placeholder="Course summary..."
+                  value={courseForm.description}
+                  onChange={(e) => setCourseForm({ ...courseForm, description: e.target.value })}
+                  className="w-full p-2 border border-slate-300 rounded-lg text-slate-900"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-800 mb-1">Career Prospects (Comma Separated)</label>
+                <input
+                  type="text"
+                  placeholder="e.g. Nurse Officer, Clinical Supervisor"
+                  value={courseForm.careerProspects}
+                  onChange={(e) => setCourseForm({ ...courseForm, careerProspects: e.target.value })}
+                  className="w-full p-2 border border-slate-300 rounded-lg text-slate-900"
+                />
+              </div>
+
+              <div className="pt-2 flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowCourseModal(false)}
+                  className="px-4 py-2 bg-slate-100 text-slate-700 rounded-lg font-bold"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 bg-blue-700 text-white rounded-lg font-bold"
+                >
+                  Save Course
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Add Staff Account Modal */}
+      {showStaffModal && (
+        <div className="fixed inset-0 z-60 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white w-full max-w-md rounded-2xl p-6 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between border-b pb-3">
+              <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+                <UserPlus className="w-4 h-4 text-blue-700" />
+                <span>Add Staff / Counselor Account</span>
+              </h3>
+              <button onClick={() => setShowStaffModal(false)} className="text-slate-400 hover:text-slate-600">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleAddStaffUser} className="space-y-3 text-xs">
+              <div>
+                <label className="block font-bold text-slate-800 mb-1">Staff Full Name *</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. Dr. Animesh Das"
+                  value={staffForm.name}
+                  onChange={(e) => setStaffForm({ ...staffForm, name: e.target.value })}
+                  className="w-full p-2.5 border border-slate-300 rounded-lg text-slate-900"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-800 mb-1">Username *</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. animesh_counsellor"
+                  value={staffForm.username}
+                  onChange={(e) => setStaffForm({ ...staffForm, username: e.target.value })}
+                  className="w-full p-2.5 border border-slate-300 rounded-lg text-slate-900"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-800 mb-1">Email Address</label>
+                <input
+                  type="email"
+                  placeholder="e.g. animesh@aierf.in"
+                  value={staffForm.email}
+                  onChange={(e) => setStaffForm({ ...staffForm, email: e.target.value })}
+                  className="w-full p-2.5 border border-slate-300 rounded-lg text-slate-900"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-800 mb-1">Role & Position</label>
+                <select
+                  value={staffForm.role}
+                  onChange={(e) => setStaffForm({ ...staffForm, role: e.target.value as StaffUser['role'] })}
+                  className="w-full p-2.5 border border-slate-300 rounded-lg text-slate-900 font-semibold"
+                >
+                  <option value="Senior Counsellor">Senior Counsellor</option>
+                  <option value="Academic Director">Academic Director</option>
+                  <option value="Admission Staff">Admission Staff</option>
+                  <option value="Administrator">Administrator</option>
+                </select>
+              </div>
+
+              <div className="pt-3 flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowStaffModal(false)}
+                  className="px-4 py-2 bg-slate-100 text-slate-700 rounded-lg font-bold"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 bg-blue-700 text-white rounded-lg font-bold shadow-xs hover:bg-blue-800"
+                >
+                  Create Staff Account
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+    </div>
+  );
+}

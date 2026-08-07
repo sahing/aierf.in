@@ -1,0 +1,265 @@
+'use client';
+
+import React, { useState, useEffect } from 'react';
+import { motion } from 'motion/react';
+import Header from '../components/Header';
+import HeroBanner from '../components/HeroBanner';
+import QuickStats from '../components/QuickStats';
+import WhyTrustUs from '../components/WhyTrustUs';
+import ProcessSteps from '../components/ProcessSteps';
+import FeaturedCourses from '../components/FeaturedCourses';
+import ServicesSection from '../components/ServicesSection';
+import AboutSection from '../components/AboutSection';
+import StudentBenefits from '../components/StudentBenefits';
+import CareerPaths from '../components/CareerPaths';
+import CloudinaryGallery from '../components/CloudinaryGallery';
+import TestimonialsFAQ from '../components/TestimonialsFAQ';
+import ContactSection from '../components/ContactSection';
+import Footer from '../components/Footer';
+import AdminPanel from '../components/AdminPanel';
+import CounsellingModal from '../components/CounsellingModal';
+
+import { getStoredCourses, getStoredQueries, getStoredSiteSettings, fetchInitialDataFromMongoDB, SiteSettings, DEFAULT_SITE_SETTINGS } from '../lib/storage';
+import { Course, StudentQuery, INITIAL_COURSES, INITIAL_QUERIES } from '../lib/data';
+
+export default function Home() {
+  const [activeTab, setActiveTab] = useState('home');
+  const [courses, setCourses] = useState<Course[]>(INITIAL_COURSES);
+  const [queries, setQueries] = useState<StudentQuery[]>(INITIAL_QUERIES);
+  const [siteSettings, setSiteSettings] = useState<SiteSettings>(DEFAULT_SITE_SETTINGS);
+
+  // Sync client storage and MongoDB after initial hydration mount
+  useEffect(() => {
+    setCourses(getStoredCourses());
+    setQueries(getStoredQueries());
+    setSiteSettings(getStoredSiteSettings());
+
+    fetchInitialDataFromMongoDB().then((data) => {
+      if (data) {
+        if (data.courses) setCourses(data.courses);
+        if (data.queries) setQueries(data.queries);
+        if (data.siteSettings) setSiteSettings(data.siteSettings);
+      }
+    });
+  }, []);
+
+  // Modals state
+  const [adminOpen, setAdminOpen] = useState(false);
+  const [counselingModalOpen, setCounselingModalOpen] = useState(false);
+  const [selectedCourseForModal, setSelectedCourseForModal] = useState('');
+  const [selectedServiceForModal, setSelectedServiceForModal] = useState('Counselling');
+
+  const refreshData = () => {
+    if (typeof window !== 'undefined') {
+      setCourses(getStoredCourses());
+      setQueries(getStoredQueries());
+      setSiteSettings(getStoredSiteSettings());
+    }
+  };
+
+  const handleOpenCounselingModal = (serviceType = 'Counselling') => {
+    setSelectedCourseForModal('');
+    setSelectedServiceForModal(serviceType);
+    setCounselingModalOpen(true);
+  };
+
+  const handleSelectCourseToApply = (courseTitle: string) => {
+    setSelectedCourseForModal(courseTitle);
+    setSelectedServiceForModal('Admission Support');
+    setCounselingModalOpen(true);
+  };
+
+  const handleExploreCourses = () => {
+    setActiveTab('courses');
+    const element = document.getElementById('courses');
+    if (element) {
+      element.scrollIntoView({ behavior: 'smooth' });
+    }
+  };
+
+  const handleOpenGallery = () => {
+    setActiveTab('gallery');
+    const element = document.getElementById('gallery');
+    if (element) {
+      element.scrollIntoView({ behavior: 'smooth' });
+    }
+  };
+
+  const newQueriesCount = queries.filter((q) => q.status === 'New').length;
+
+  return (
+    <div className="min-h-screen bg-slate-50 text-slate-900 font-sans selection:bg-amber-400 selection:text-slate-950 flex flex-col justify-between">
+      
+      {/* Header Navigation */}
+      <Header
+        activeTab={activeTab}
+        setActiveTab={setActiveTab}
+        onOpenAdmin={() => setAdminOpen(true)}
+        onOpenCounselingModal={() => handleOpenCounselingModal('Counselling')}
+        newQueriesCount={newQueriesCount}
+        siteSettings={siteSettings}
+      />
+
+      {/* Main Page Layout Sections */}
+      <main className="flex-1">
+        
+        {/* Hero Section */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.6, ease: 'easeOut' }}
+        >
+          <HeroBanner
+            onOpenCounselingModal={() => handleOpenCounselingModal('Counselling')}
+            onExploreCourses={handleExploreCourses}
+            onOpenGallery={handleOpenGallery}
+            siteSettings={siteSettings}
+          />
+        </motion.div>
+
+        {/* Quick Statistics Banner */}
+        <motion.div
+          initial={{ opacity: 0, y: 24 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, margin: '-40px' }}
+          transition={{ duration: 0.5, ease: 'easeOut' }}
+        >
+          <QuickStats />
+        </motion.div>
+
+        {/* Why Students Trust Angel Institute */}
+        <motion.div
+          initial={{ opacity: 0, y: 24 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, margin: '-40px' }}
+          transition={{ duration: 0.5, ease: 'easeOut' }}
+        >
+          <WhyTrustUs />
+        </motion.div>
+
+        {/* 4 Step Guidance Process */}
+        <motion.div
+          initial={{ opacity: 0, y: 24 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, margin: '-40px' }}
+          transition={{ duration: 0.5, ease: 'easeOut' }}
+        >
+          <ProcessSteps />
+        </motion.div>
+
+        {/* Featured Courses Catalog */}
+        <motion.div
+          initial={{ opacity: 0, y: 24 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, margin: '-40px' }}
+          transition={{ duration: 0.5, ease: 'easeOut' }}
+        >
+          <FeaturedCourses
+            courses={courses}
+            onSelectCourseToApply={handleSelectCourseToApply}
+          />
+        </motion.div>
+
+        {/* Complete Services & Financial Aid Section */}
+        <motion.div
+          initial={{ opacity: 0, y: 24 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, margin: '-40px' }}
+          transition={{ duration: 0.5, ease: 'easeOut' }}
+        >
+          <ServicesSection
+            onOpenCounselingModal={(serviceType) => handleOpenCounselingModal(serviceType || 'Education Loan')}
+          />
+        </motion.div>
+
+        {/* Cloudinary Campus Infrastructure & Media Gallery */}
+        <motion.div
+          initial={{ opacity: 0, y: 24 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, margin: '-40px' }}
+          transition={{ duration: 0.5, ease: 'easeOut' }}
+        >
+          <CloudinaryGallery />
+        </motion.div>
+
+        {/* About Section */}
+        <motion.div
+          initial={{ opacity: 0, y: 24 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, margin: '-40px' }}
+          transition={{ duration: 0.5, ease: 'easeOut' }}
+        >
+          <AboutSection />
+        </motion.div>
+
+        {/* Student Benefits Grid */}
+        <motion.div
+          initial={{ opacity: 0, y: 24 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, margin: '-40px' }}
+          transition={{ duration: 0.5, ease: 'easeOut' }}
+        >
+          <StudentBenefits />
+        </motion.div>
+
+        {/* Career Paths & Counselling Criteria */}
+        <motion.div
+          initial={{ opacity: 0, y: 24 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, margin: '-40px' }}
+          transition={{ duration: 0.5, ease: 'easeOut' }}
+        >
+          <CareerPaths
+            onOpenCounselingModal={() => handleOpenCounselingModal('Counselling')}
+          />
+        </motion.div>
+
+        {/* Student Testimonials & FAQ Accordion */}
+        <motion.div
+          initial={{ opacity: 0, y: 24 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, margin: '-40px' }}
+          transition={{ duration: 0.5, ease: 'easeOut' }}
+        >
+          <TestimonialsFAQ
+            onOpenCounselingModal={() => handleOpenCounselingModal('Counselling')}
+          />
+        </motion.div>
+
+        {/* Contact Form Section */}
+        <motion.div
+          initial={{ opacity: 0, y: 24 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, margin: '-40px' }}
+          transition={{ duration: 0.5, ease: 'easeOut' }}
+        >
+          <ContactSection
+            onQuerySubmitted={refreshData}
+            prefilledCourse={selectedCourseForModal}
+          />
+        </motion.div>
+
+      </main>
+
+      {/* Site Footer */}
+      <Footer onOpenAdmin={() => setAdminOpen(true)} />
+
+      {/* Admin Content Manageable Panel Modal */}
+      <AdminPanel
+        isOpen={adminOpen}
+        onClose={() => setAdminOpen(false)}
+        onDataChanged={refreshData}
+      />
+
+      {/* Pop-up Counselling Application Modal */}
+      <CounsellingModal
+        isOpen={counselingModalOpen}
+        onClose={() => setCounselingModalOpen(false)}
+        prefilledCourse={selectedCourseForModal}
+        prefilledService={selectedServiceForModal}
+        onQuerySubmitted={refreshData}
+      />
+
+    </div>
+  );
+}

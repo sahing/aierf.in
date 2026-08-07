@@ -1,0 +1,6 @@
+{
+  "name": "Angel Institute of Education & Research Foundation",
+  "description": "Official website and student portal for Angel Institute of Education & Research Foundation, providing career counselling, education loans, scholarships, and admissions support with a content manageable panel.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

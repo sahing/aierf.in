@@ -16,7 +16,10 @@ import {
   StaffUser,
   checkMongoDBHealthStatus,
   migrateDataToMongoDB,
-  fetchInitialDataFromMongoDB
+  fetchInitialDataFromMongoDB,
+  triggerAdminEmailNotification,
+  getOverdueNewQueries,
+  triggerOverdueQueryReminders
 } from '../lib/storage';
 import { 
   getAdminSession, 
@@ -56,7 +59,13 @@ import {
   Type,
   Globe,
   Sliders,
-  UserPlus
+  UserPlus,
+  MessageCircle,
+  Sun,
+  Moon,
+  Clock,
+  AlertTriangle,
+  BellRing
 } from 'lucide-react';
 
 interface AdminPanelProps {
@@ -90,6 +99,33 @@ export default function AdminPanel({ isOpen, onClose, onDataChanged }: AdminPane
   const [querySearch, setQuerySearch] = useState('');
   const [queryStatusFilter, setQueryStatusFilter] = useState('All');
   const [queryServiceFilter, setQueryServiceFilter] = useState('All');
+
+  // Follow-up Reminders State
+  const [remindersProcessing, setRemindersProcessing] = useState(false);
+  const [remindersMsg, setRemindersMsg] = useState<{ type: 'success' | 'info' | 'error'; text: string } | null>(null);
+
+  const handleTriggerOverdueReminders = async (forceQueryId?: string) => {
+    setRemindersProcessing(true);
+    setRemindersMsg(null);
+    const res = await triggerOverdueQueryReminders(queries, forceQueryId);
+    setRemindersProcessing(false);
+    if (res.success) {
+      if (res.updatedQueries) {
+        setQueries(res.updatedQueries);
+      }
+      setRemindersMsg({
+        type: res.processedCount && res.processedCount > 0 ? 'success' : 'info',
+        text: res.message || `Automated 48-hour follow-up reminders processed! (${res.processedCount || 0} notified)`,
+      });
+      if (onDataChanged) onDataChanged();
+      setTimeout(() => setRemindersMsg(null), 6000);
+    } else {
+      setRemindersMsg({
+        type: 'error',
+        text: res.message || 'Failed to process overdue query follow-up reminders.',
+      });
+    }
+  };
 
   // Selected Query for Note editing
   const [editingQueryId, setEditingQueryId] = useState<string | null>(null);
@@ -443,11 +479,34 @@ export default function AdminPanel({ isOpen, onClose, onDataChanged }: AdminPane
       q.courseInterested.toLowerCase().includes(querySearch.toLowerCase()) ||
       q.email.toLowerCase().includes(querySearch.toLowerCase());
 
-    const matchesStatus = queryStatusFilter === 'All' || q.status === queryStatusFilter;
+    let matchesStatus = true;
+    if (queryStatusFilter !== 'All') {
+      if (queryStatusFilter === 'Overdue') {
+        const now = Date.now();
+        const ageMs = q.createdAt ? now - new Date(q.createdAt).getTime() : 0;
+        matchesStatus = q.status === 'New' && ageMs >= 48 * 60 * 60 * 1000;
+      } else if (queryStatusFilter === 'Resolved') {
+        matchesStatus = q.status === 'Resolved' || q.status === 'Approved' || q.status === 'Closed';
+      } else if (queryStatusFilter === 'Contacted') {
+        matchesStatus = q.status === 'Contacted' || q.status === 'Under Review';
+      } else {
+        matchesStatus = q.status === queryStatusFilter;
+      }
+    }
+
     const matchesService = queryServiceFilter === 'All' || q.serviceNeeded === queryServiceFilter;
 
     return matchesSearch && matchesStatus && matchesService;
   });
+
+  // Query status counts for task prioritization
+  const queryCounts = {
+    total: queries.length,
+    newCount: queries.filter((q) => q.status === 'New').length,
+    overdueCount: getOverdueNewQueries(queries).length,
+    contactedCount: queries.filter((q) => q.status === 'Contacted' || q.status === 'Under Review').length,
+    resolvedCount: queries.filter((q) => q.status === 'Resolved' || q.status === 'Approved' || q.status === 'Closed').length,
+  };
 
   // Metrics
   const totalQueries = queries.length;
@@ -1004,6 +1063,166 @@ export default function AdminPanel({ isOpen, onClose, onDataChanged }: AdminPane
           {activeTab === 'queries' && (
             <div className="space-y-6">
               
+              {/* 48-Hour Overdue Follow-Up Reminders Banner */}
+              <div className="bg-gradient-to-r from-red-900 via-rose-900 to-slate-900 text-white p-4 rounded-2xl shadow-md flex flex-wrap items-center justify-between gap-3 border border-red-700/50">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-white/10 backdrop-blur-md flex items-center justify-center text-rose-300 font-extrabold shrink-0 border border-white/10">
+                    <Clock className="w-5 h-5 text-rose-300 animate-pulse" />
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <h4 className="text-xs font-black uppercase tracking-wider text-rose-200">Automated 48-Hour Email Reminders</h4>
+                      {queryCounts.overdueCount > 0 ? (
+                        <span className="bg-rose-500 text-white font-black text-[10px] px-2 py-0.5 rounded-full animate-bounce shadow-xs">
+                          {queryCounts.overdueCount} OVERDUE
+                        </span>
+                      ) : (
+                        <span className="bg-emerald-500/30 text-emerald-300 border border-emerald-400/30 font-bold text-[10px] px-2 py-0.5 rounded-full">
+                          All Up To Date
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[11px] text-rose-100/90 font-medium mt-0.5">
+                      Sends automated email reminders to administrators and polite status updates to students for inquiries in &quot;New&quot; status for &gt;48 hours.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleTriggerOverdueReminders()}
+                    disabled={remindersProcessing}
+                    className="bg-white hover:bg-rose-50 text-rose-950 font-extrabold text-xs px-4 py-2.5 rounded-xl shadow-xs hover:shadow-md transition-all flex items-center gap-2 disabled:opacity-60 cursor-pointer"
+                  >
+                    <BellRing className={`w-4 h-4 text-rose-700 ${remindersProcessing ? 'animate-spin' : ''}`} />
+                    <span>{remindersProcessing ? 'Evaluating & Emailing...' : 'Trigger 48h Email Reminders'}</span>
+                  </button>
+                </div>
+              </div>
+
+              {remindersMsg && (
+                <div className={`p-3 rounded-xl text-xs font-bold flex items-center justify-between shadow-xs ${
+                  remindersMsg.type === 'success' ? 'bg-emerald-100 text-emerald-900 border border-emerald-300' :
+                  remindersMsg.type === 'info' ? 'bg-blue-100 text-blue-900 border border-blue-300' :
+                  'bg-rose-100 text-rose-900 border border-rose-300'
+                }`}>
+                  <div className="flex items-center gap-2">
+                    <Sparkles className="w-4 h-4 shrink-0" />
+                    <span>{remindersMsg.text}</span>
+                  </div>
+                  <button onClick={() => setRemindersMsg(null)} className="text-xs font-black px-2 hover:opacity-70">✕</button>
+                </div>
+              )}
+
+              {/* Task Prioritization Status Tabs */}
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                <button
+                  onClick={() => setQueryStatusFilter('All')}
+                  className={`p-3.5 rounded-2xl border text-left transition-all ${
+                    queryStatusFilter === 'All'
+                      ? 'bg-slate-900 text-white border-slate-900 shadow-md ring-2 ring-slate-900/20'
+                      : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300 hover:bg-slate-50'
+                  }`}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-bold uppercase tracking-wider opacity-80">All Inquiries</span>
+                    <span className={`text-[11px] font-black px-2 py-0.5 rounded-full ${
+                      queryStatusFilter === 'All' ? 'bg-slate-800 text-slate-200' : 'bg-slate-100 text-slate-700'
+                    }`}>
+                      {queryCounts.total}
+                    </span>
+                  </div>
+                  <div className="text-lg font-black mt-1">Total Leads</div>
+                  <p className="text-[10px] opacity-75 mt-0.5">All student inquiries logged</p>
+                </button>
+
+                <button
+                  onClick={() => setQueryStatusFilter('New')}
+                  className={`p-3.5 rounded-2xl border text-left transition-all ${
+                    queryStatusFilter === 'New'
+                      ? 'bg-rose-700 text-white border-rose-700 shadow-md ring-2 ring-rose-700/20'
+                      : 'bg-white text-slate-700 border-slate-200 hover:border-rose-300 hover:bg-rose-50/50'
+                  }`}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-rose-600 group-hover:text-rose-700">New Leads</span>
+                    <span className={`text-[11px] font-black px-2 py-0.5 rounded-full ${
+                      queryStatusFilter === 'New' ? 'bg-rose-800 text-rose-100' : 'bg-rose-100 text-rose-800'
+                    }`}>
+                      {queryCounts.newCount}
+                    </span>
+                  </div>
+                  <div className="text-lg font-black mt-1 text-rose-950 dark:text-rose-100">Unprocessed</div>
+                  <p className="text-[10px] opacity-80 mt-0.5">Fresh student requests</p>
+                </button>
+
+                <button
+                  onClick={() => setQueryStatusFilter('Overdue')}
+                  className={`p-3.5 rounded-2xl border text-left transition-all ${
+                    queryStatusFilter === 'Overdue'
+                      ? 'bg-red-800 text-white border-red-800 shadow-md ring-2 ring-red-800/30'
+                      : queryCounts.overdueCount > 0
+                      ? 'bg-red-50 text-red-950 border-red-300 hover:bg-red-100'
+                      : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300 hover:bg-slate-50'
+                  }`}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-extrabold uppercase tracking-wider text-red-600 flex items-center gap-1">
+                      <AlertTriangle className="w-3 h-3 text-red-600 shrink-0" />
+                      <span>Overdue (&gt;48h)</span>
+                    </span>
+                    <span className={`text-[11px] font-black px-2 py-0.5 rounded-full ${
+                      queryStatusFilter === 'Overdue' ? 'bg-red-900 text-red-100' : 'bg-red-200 text-red-900'
+                    }`}>
+                      {queryCounts.overdueCount}
+                    </span>
+                  </div>
+                  <div className="text-lg font-black mt-1 text-red-950 dark:text-red-100">Needs Action</div>
+                  <p className="text-[10px] opacity-80 mt-0.5">Pending &gt; 48 hours in queue</p>
+                </button>
+
+                <button
+                  onClick={() => setQueryStatusFilter('Contacted')}
+                  className={`p-3.5 rounded-2xl border text-left transition-all ${
+                    queryStatusFilter === 'Contacted'
+                      ? 'bg-blue-700 text-white border-blue-700 shadow-md ring-2 ring-blue-700/20'
+                      : 'bg-white text-slate-700 border-slate-200 hover:border-blue-300 hover:bg-blue-50/50'
+                  }`}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-blue-600">Contacted</span>
+                    <span className={`text-[11px] font-black px-2 py-0.5 rounded-full ${
+                      queryStatusFilter === 'Contacted' ? 'bg-blue-800 text-blue-100' : 'bg-blue-100 text-blue-800'
+                    }`}>
+                      {queryCounts.contactedCount}
+                    </span>
+                  </div>
+                  <div className="text-lg font-black mt-1 text-blue-950 dark:text-blue-100">In Progress</div>
+                  <p className="text-[10px] opacity-80 mt-0.5">Under counselling & follow-up</p>
+                </button>
+
+                <button
+                  onClick={() => setQueryStatusFilter('Resolved')}
+                  className={`p-3.5 rounded-2xl border text-left transition-all ${
+                    queryStatusFilter === 'Resolved'
+                      ? 'bg-emerald-700 text-white border-emerald-700 shadow-md ring-2 ring-emerald-700/20'
+                      : 'bg-white text-slate-700 border-slate-200 hover:border-emerald-300 hover:bg-emerald-50/50'
+                  }`}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-600">Resolved</span>
+                    <span className={`text-[11px] font-black px-2 py-0.5 rounded-full ${
+                      queryStatusFilter === 'Resolved' ? 'bg-emerald-800 text-emerald-100' : 'bg-emerald-100 text-emerald-800'
+                    }`}>
+                      {queryCounts.resolvedCount}
+                    </span>
+                  </div>
+                  <div className="text-lg font-black mt-1 text-emerald-950 dark:text-emerald-100">Completed</div>
+                  <p className="text-[10px] opacity-80 mt-0.5">Approved admissions & closed</p>
+                </button>
+              </div>
+
               {/* Search and Filters */}
               <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex flex-wrap items-center justify-between gap-3">
                 <div className="relative flex-1 min-w-[200px]">
@@ -1021,12 +1240,14 @@ export default function AdminPanel({ isOpen, onClose, onDataChanged }: AdminPane
                   <select
                     value={queryStatusFilter}
                     onChange={(e) => setQueryStatusFilter(e.target.value)}
-                    className="px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold text-slate-800"
+                    className="px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-700"
                   >
                     <option value="All">All Statuses</option>
-                    <option value="New">New</option>
+                    <option value="New">New (Unprocessed)</option>
+                    <option value="Overdue">🚨 Overdue (&gt;48 Hours)</option>
+                    <option value="Contacted">Contacted / In Progress</option>
+                    <option value="Resolved">Resolved / Completed</option>
                     <option value="Under Review">Under Review</option>
-                    <option value="Contacted">Contacted</option>
                     <option value="Approved">Approved</option>
                     <option value="Closed">Closed</option>
                   </select>
@@ -1034,7 +1255,7 @@ export default function AdminPanel({ isOpen, onClose, onDataChanged }: AdminPane
                   <select
                     value={queryServiceFilter}
                     onChange={(e) => setQueryServiceFilter(e.target.value)}
-                    className="px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold text-slate-800"
+                    className="px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-700"
                   >
                     <option value="All">All Services</option>
                     <option value="Counselling">Counselling</option>
@@ -1069,113 +1290,159 @@ export default function AdminPanel({ isOpen, onClose, onDataChanged }: AdminPane
                           </td>
                         </tr>
                       ) : (
-                        filteredQueries.map((q) => (
-                          <tr key={q.id} className="hover:bg-slate-50/80">
-                            <td className="p-3.5 align-top">
-                              <p className="font-extrabold text-slate-900">{q.name}</p>
-                              <a href={`tel:${q.mobile}`} className="text-blue-700 hover:underline font-semibold text-[11px] block mt-0.5">
-                                {q.mobile}
-                              </a>
-                              <p className="text-[10px] text-slate-500">{q.email}</p>
-                              <p className="text-[10px] text-slate-400 mt-1">{new Date(q.createdAt).toLocaleString()}</p>
-                            </td>
+                        filteredQueries.map((q) => {
+                          const isOverdue = q.status === 'New' && Boolean(q.createdAt) && (Date.now() - new Date(q.createdAt).getTime()) >= 48 * 60 * 60 * 1000;
+                          const ageHours = q.createdAt ? Math.round((Date.now() - new Date(q.createdAt).getTime()) / (1000 * 60 * 60)) : 0;
 
-                            <td className="p-3.5 align-top">
-                              <p className="font-bold text-blue-800">{q.courseInterested}</p>
-                              <p className="text-[11px] text-slate-600 mt-0.5">{q.currentQualification}</p>
-                            </td>
+                          return (
+                            <tr key={q.id} className={`hover:bg-slate-50/80 transition-colors ${isOverdue ? 'bg-red-50/40' : ''}`}>
+                              <td className="p-3.5 align-top">
+                                <p className="font-extrabold text-slate-900">{q.name}</p>
+                                <a href={`tel:${q.mobile}`} className="text-blue-700 hover:underline font-semibold text-[11px] block mt-0.5">
+                                  {q.mobile}
+                                </a>
+                                <p className="text-[10px] text-slate-500">{q.email}</p>
+                                <p className="text-[10px] text-slate-400 mt-1">{new Date(q.createdAt).toLocaleString()}</p>
 
-                            <td className="p-3.5 align-top">
-                              <span className="px-2 py-1 rounded-md bg-slate-100 text-slate-800 font-extrabold text-[11px]">
-                                {q.serviceNeeded}
-                              </span>
-                            </td>
-
-                            <td className="p-3.5 align-top">
-                              <select
-                                value={q.status}
-                                onChange={(e) => handleUpdateQueryStatus(q.id, e.target.value as any)}
-                                className={`px-2.5 py-1 rounded-lg text-xs font-bold border focus:outline-none ${
-                                  q.status === 'New' ? 'bg-red-50 text-red-800 border-red-200' :
-                                  q.status === 'Approved' ? 'bg-emerald-50 text-emerald-800 border-emerald-200' :
-                                  q.status === 'Contacted' ? 'bg-blue-50 text-blue-800 border-blue-200' :
-                                  'bg-amber-50 text-amber-800 border-amber-200'
-                                }`}
-                              >
-                                <option value="New">New</option>
-                                <option value="Under Review">Under Review</option>
-                                <option value="Contacted">Contacted</option>
-                                <option value="Approved">Approved</option>
-                                <option value="Closed">Closed</option>
-                              </select>
-                            </td>
-
-                            <td className="p-3.5 align-top max-w-xs">
-                              <p className="text-slate-700 italic text-[11px] leading-relaxed">&quot;{q.message}&quot;</p>
-                              
-                              {q.counselorNotes && (
-                                <div className="mt-2 p-2 bg-amber-50 border border-amber-200 rounded-lg text-[11px] text-amber-900">
-                                  <strong>Counsellor Note:</strong> {q.counselorNotes}
-                                </div>
-                              )}
-
-                              {editingQueryId === q.id ? (
-                                <div className="mt-2 space-y-1">
-                                  <textarea
-                                    rows={2}
-                                    placeholder="Add counsellor internal note..."
-                                    value={noteInput}
-                                    onChange={(e) => setNoteInput(e.target.value)}
-                                    className="w-full p-2 border border-slate-300 rounded-lg text-xs text-slate-900"
-                                  />
-                                  <div className="flex items-center gap-1">
-                                    <button
-                                      onClick={() => handleSaveNotes(q.id)}
-                                      className="bg-blue-700 text-white text-[10px] font-bold px-2 py-1 rounded"
-                                    >
-                                      Save Note
-                                    </button>
-                                    <button
-                                      onClick={() => setEditingQueryId(null)}
-                                      className="bg-slate-200 text-slate-800 text-[10px] px-2 py-1 rounded"
-                                    >
-                                      Cancel
-                                    </button>
+                                {isOverdue && (
+                                  <div className="mt-1 flex items-center gap-1 bg-red-100 text-red-900 border border-red-300 text-[10px] font-black px-2 py-0.5 rounded-md max-w-max">
+                                    <AlertTriangle className="w-3 h-3 text-red-600 shrink-0 animate-bounce" />
+                                    <span>OVERDUE ({ageHours}h in queue)</span>
                                   </div>
-                                </div>
-                              ) : (
-                                <button
-                                  onClick={() => {
-                                    setEditingQueryId(q.id);
-                                    setNoteInput(q.counselorNotes || '');
-                                  }}
-                                  className="mt-1 text-[10px] text-blue-700 font-bold hover:underline block"
+                                )}
+
+                                {q.reminderSentAt && (
+                                  <p className="text-[10px] text-amber-800 font-bold mt-1 flex items-center gap-1 bg-amber-50 px-2 py-0.5 rounded border border-amber-200 max-w-max">
+                                    <BellRing className="w-3 h-3 text-amber-600 shrink-0" />
+                                    <span>Reminder Sent ({q.reminderCount || 1}x)</span>
+                                  </p>
+                                )}
+                              </td>
+
+                              <td className="p-3.5 align-top">
+                                <p className="font-bold text-blue-800">{q.courseInterested}</p>
+                                <p className="text-[11px] text-slate-600 mt-0.5">{q.currentQualification}</p>
+                              </td>
+
+                              <td className="p-3.5 align-top">
+                                <span className="px-2 py-1 rounded-md bg-slate-100 text-slate-800 font-extrabold text-[11px]">
+                                  {q.serviceNeeded}
+                                </span>
+                              </td>
+
+                              <td className="p-3.5 align-top">
+                                <select
+                                  value={q.status}
+                                  onChange={(e) => handleUpdateQueryStatus(q.id, e.target.value as any)}
+                                  className={`px-2.5 py-1 rounded-lg text-xs font-bold border focus:outline-none transition-colors ${
+                                    isOverdue ? 'bg-red-600 text-white border-red-700 ring-2 ring-red-400' :
+                                    q.status === 'New' ? 'bg-red-50 text-red-800 border-red-200' :
+                                    q.status === 'Contacted' ? 'bg-blue-50 text-blue-800 border-blue-200' :
+                                    (q.status === 'Resolved' || q.status === 'Approved') ? 'bg-emerald-50 text-emerald-800 border-emerald-200' :
+                                    q.status === 'Closed' ? 'bg-slate-100 text-slate-700 border-slate-300' :
+                                    'bg-amber-50 text-amber-800 border-amber-200'
+                                  }`}
                                 >
-                                  + {q.counselorNotes ? 'Edit' : 'Add'} Counsellor Note
+                                  <option value="New">New</option>
+                                  <option value="Contacted">Contacted</option>
+                                  <option value="Under Review">Under Review</option>
+                                  <option value="Resolved">Resolved</option>
+                                  <option value="Approved">Approved</option>
+                                  <option value="Closed">Closed</option>
+                                </select>
+                              </td>
+
+                              <td className="p-3.5 align-top max-w-xs">
+                                <p className="text-slate-700 italic text-[11px] leading-relaxed">&quot;{q.message}&quot;</p>
+                                
+                                {q.counselorNotes && (
+                                  <div className="mt-2 p-2 bg-amber-50 border border-amber-200 rounded-lg text-[11px] text-amber-900">
+                                    <strong>Counsellor Note:</strong> {q.counselorNotes}
+                                  </div>
+                                )}
+
+                                {editingQueryId === q.id ? (
+                                  <div className="mt-2 space-y-1">
+                                    <textarea
+                                      rows={2}
+                                      placeholder="Add counsellor internal note..."
+                                      value={noteInput}
+                                      onChange={(e) => setNoteInput(e.target.value)}
+                                      className="w-full p-2 border border-slate-300 rounded-lg text-xs text-slate-900"
+                                    />
+                                    <div className="flex items-center gap-1">
+                                      <button
+                                        onClick={() => handleSaveNotes(q.id)}
+                                        className="bg-blue-700 text-white text-[10px] font-bold px-2 py-1 rounded"
+                                      >
+                                        Save Note
+                                      </button>
+                                      <button
+                                        onClick={() => setEditingQueryId(null)}
+                                        className="bg-slate-200 text-slate-800 text-[10px] px-2 py-1 rounded"
+                                      >
+                                        Cancel
+                                      </button>
+                                    </div>
+                                  </div>
+                                ) : (
+                                  <button
+                                    onClick={() => {
+                                      setEditingQueryId(q.id);
+                                      setNoteInput(q.counselorNotes || '');
+                                    }}
+                                    className="mt-1 text-[10px] text-blue-700 font-bold hover:underline block"
+                                  >
+                                    + {q.counselorNotes ? 'Edit' : 'Add'} Counsellor Note
+                                  </button>
+                                )}
+                              </td>
+
+                              <td className="p-3.5 align-top text-right space-y-1.5">
+                                <div className="flex flex-col items-end gap-1">
+                                  <a
+                                    href={`https://wa.me/${q.mobile.replace(/[^0-9]/g, '')}?text=Hello%20${encodeURIComponent(q.name)},%20this%20is%20Angel%20Institute%20regarding%20your%20query%20for%20${encodeURIComponent(q.courseInterested)}.`}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-1 text-[11px] bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-2.5 py-1 rounded-lg transition-colors"
+                                  >
+                                    <MessageSquare className="w-3 h-3" /> WhatsApp
+                                  </a>
+
+                                  {(q.status === 'New' || isOverdue) && (
+                                    <button
+                                      onClick={() => handleTriggerOverdueReminders(q.id)}
+                                      disabled={remindersProcessing}
+                                      className="inline-flex items-center gap-1 text-[10px] bg-red-700 hover:bg-red-800 text-white font-black px-2 py-1 rounded-lg transition-colors shadow-xs disabled:opacity-60"
+                                      title="Send Automated 48-Hour Follow-Up Email Reminder"
+                                    >
+                                      <Clock className="w-3 h-3 text-amber-200" /> 48h Email Reminder
+                                    </button>
+                                  )}
+
+                                  <button
+                                    onClick={async () => {
+                                      const res = await triggerAdminEmailNotification(q);
+                                      alert(res.message || 'Automated administrator email notification triggered!');
+                                    }}
+                                    className="inline-flex items-center gap-1 text-[10px] bg-blue-50 text-blue-800 hover:bg-blue-100 border border-blue-200 font-bold px-2 py-1 rounded-lg transition-colors"
+                                    title="Resend Automated Email Alert to Administrator"
+                                  >
+                                    <Mail className="w-3 h-3 text-blue-700" /> Notify Email
+                                  </button>
+                                </div>
+
+                                <button
+                                  onClick={() => handleDeleteQuery(q.id)}
+                                  className="text-[11px] text-rose-600 hover:text-rose-800 font-bold p-1 transition-colors"
+                                  title="Delete Lead"
+                                >
+                                  <Trash2 className="w-4 h-4" />
                                 </button>
-                              )}
-                            </td>
-
-                            <td className="p-3.5 align-top text-right space-y-1">
-                              <a
-                                href={`https://wa.me/${q.mobile.replace(/[^0-9]/g, '')}?text=Hello%20${encodeURIComponent(q.name)},%20this%20is%20Angel%20Institute%20regarding%20your%20query%20for%20${encodeURIComponent(q.courseInterested)}.`}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1 text-[11px] bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-2.5 py-1 rounded-lg transition-colors"
-                              >
-                                <MessageSquare className="w-3 h-3" /> WhatsApp
-                              </a>
-
-                              <button
-                                onClick={() => handleDeleteQuery(q.id)}
-                                className="block ml-auto text-[11px] text-rose-600 hover:text-rose-800 font-bold p-1"
-                                title="Delete Lead"
-                              >
-                                <Trash2 className="w-4 h-4" />
-                              </button>
-                            </td>
-                          </tr>
-                        ))
+                              </td>
+                            </tr>
+                          );
+                        })
                       )}
                     </tbody>
                   </table>
@@ -1457,6 +1724,178 @@ export default function AdminPanel({ isOpen, onClose, onDataChanged }: AdminPane
                         ))}
                       </div>
                     </div>
+                  </div>
+                </div>
+
+                {/* 4. WhatsApp Floating Student Support Widget */}
+                <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+                    <div className="flex items-center gap-2 text-slate-900 font-extrabold">
+                      <MessageCircle className="w-5 h-5 text-emerald-600" />
+                      <h4 className="text-sm uppercase tracking-wider text-slate-800">4. Floating WhatsApp Chat Support Widget</h4>
+                    </div>
+
+                    <label className="relative inline-flex items-center cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={siteSettings.whatsappEnabled !== false}
+                        onChange={(e) => setSiteSettings({ ...siteSettings, whatsappEnabled: e.target.checked })}
+                        className="sr-only peer"
+                      />
+                      <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600"></div>
+                      <span className="ml-2.5 text-xs font-extrabold text-slate-700">
+                        {siteSettings.whatsappEnabled !== false ? 'WIDGET ACTIVE' : 'WIDGET HIDDEN'}
+                      </span>
+                    </label>
+                  </div>
+
+                  <p className="text-xs text-slate-500">
+                    Configure the direct WhatsApp button displayed at the bottom right of the website for student admission counseling inquiries.
+                  </p>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+                    <div>
+                      <label className="block font-bold text-slate-800 mb-1">WhatsApp Support Number (with country code) *</label>
+                      <input
+                        type="text"
+                        required
+                        value={siteSettings.whatsappNumber || ''}
+                        onChange={(e) => setSiteSettings({ ...siteSettings, whatsappNumber: e.target.value })}
+                        placeholder="+919876543210"
+                        className="w-full p-2.5 border border-slate-300 rounded-xl font-bold text-slate-900 bg-slate-50 focus:bg-white"
+                      />
+                      <p className="text-[10px] text-slate-400 mt-1">E.g., +91 98765 43210 or 919876543210</p>
+                    </div>
+
+                    <div>
+                      <label className="block font-bold text-slate-800 mb-1">Support Agent Display Name *</label>
+                      <input
+                        type="text"
+                        required
+                        value={siteSettings.whatsappSupportAgentName || ''}
+                        onChange={(e) => setSiteSettings({ ...siteSettings, whatsappSupportAgentName: e.target.value })}
+                        placeholder="AIERF Admission Desk"
+                        className="w-full p-2.5 border border-slate-300 rounded-xl font-bold text-slate-900 bg-slate-50 focus:bg-white"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block font-bold text-slate-800 mb-1">Support Agent Role / Title *</label>
+                      <input
+                        type="text"
+                        required
+                        value={siteSettings.whatsappSupportAgentRole || ''}
+                        onChange={(e) => setSiteSettings({ ...siteSettings, whatsappSupportAgentRole: e.target.value })}
+                        placeholder="Senior Student Counsellor"
+                        className="w-full p-2.5 border border-slate-300 rounded-xl text-slate-900 bg-slate-50 focus:bg-white"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block font-bold text-slate-800 mb-1">Default WhatsApp Preset Message *</label>
+                      <input
+                        type="text"
+                        required
+                        value={siteSettings.whatsappDefaultMessage || ''}
+                        onChange={(e) => setSiteSettings({ ...siteSettings, whatsappDefaultMessage: e.target.value })}
+                        placeholder="Hello Angel Institute! I need counselling regarding college admissions..."
+                        className="w-full p-2.5 border border-slate-300 rounded-xl text-slate-900 bg-slate-50 focus:bg-white"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Live Interactive Preview Card inside Admin Panel */}
+                  <div className="mt-3 p-4 bg-slate-50 border border-slate-200 rounded-2xl">
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="text-[11px] font-extrabold uppercase text-slate-500 tracking-wider">Live WhatsApp Widget Card Preview</span>
+                      <span className="text-[10px] font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">
+                        {siteSettings.whatsappEnabled !== false ? 'Enabled on Site' : 'Disabled on Site'}
+                      </span>
+                    </div>
+                    <div className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs flex flex-wrap items-center justify-between gap-3 max-w-lg">
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center font-black">
+                          <MessageCircle className="w-5 h-5" />
+                        </div>
+                        <div>
+                          <h5 className="text-xs font-black text-slate-900">{siteSettings.whatsappSupportAgentName || 'AIERF Admission Desk'}</h5>
+                          <p className="text-[10px] text-slate-500 font-semibold">{siteSettings.whatsappSupportAgentRole || 'Senior Counsellor'}</p>
+                          <p className="text-[10px] text-emerald-600 font-bold mt-0.5">Number: {siteSettings.whatsappNumber || 'Not configured'}</p>
+                        </div>
+                      </div>
+                      <a
+                        href={`https://wa.me/${(siteSettings.whatsappNumber || '').replace(/[^0-9]/g, '')}?text=${encodeURIComponent(siteSettings.whatsappDefaultMessage || '')}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-[10px] font-bold bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1"
+                      >
+                        <span>Test Chat</span> →
+                      </a>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 5. Global Appearance Theme Mode (Light / Dark Mode) */}
+                <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4">
+                  <div className="flex items-center gap-2 text-slate-900 font-extrabold pb-3 border-b border-slate-100">
+                    <Palette className="w-5 h-5 text-indigo-600" />
+                    <h4 className="text-sm uppercase tracking-wider text-slate-800">5. Global Appearance Theme (Light / Dark Mode)</h4>
+                  </div>
+
+                  <p className="text-xs text-slate-500">
+                    Set the default display theme mode for all students and visitors. Changes persist instantly across sessions.
+                  </p>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setSiteSettings({ ...siteSettings, themeMode: 'light' })}
+                      className={`p-4 rounded-2xl border-2 text-left flex items-center justify-between transition-all ${
+                        (siteSettings.themeMode || 'light') === 'light'
+                          ? 'border-blue-600 bg-blue-50/70 shadow-xs ring-2 ring-blue-500/20'
+                          : 'border-slate-200 hover:border-slate-300 bg-white'
+                      }`}
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center font-bold">
+                          <Sun className="w-5 h-5" />
+                        </div>
+                        <div>
+                          <h5 className="text-xs font-extrabold text-slate-900">Light Mode</h5>
+                          <p className="text-[10px] text-slate-500">Clean, high-contrast bright theme</p>
+                        </div>
+                      </div>
+                      {(siteSettings.themeMode || 'light') === 'light' && (
+                        <CheckCircle className="w-5 h-5 text-blue-600 shrink-0" />
+                      )}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setSiteSettings({ ...siteSettings, themeMode: 'dark' })}
+                      className={`p-4 rounded-2xl border-2 text-left flex items-center justify-between transition-all ${
+                        siteSettings.themeMode === 'dark'
+                          ? 'border-indigo-600 bg-slate-900 text-white shadow-xs ring-2 ring-indigo-500/30'
+                          : 'border-slate-200 hover:border-slate-300 bg-white'
+                      }`}
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-xl bg-slate-800 text-amber-300 flex items-center justify-center font-bold">
+                          <Moon className="w-5 h-5" />
+                        </div>
+                        <div>
+                          <h5 className={`text-xs font-extrabold ${siteSettings.themeMode === 'dark' ? 'text-white' : 'text-slate-900'}`}>
+                            Dark Mode
+                          </h5>
+                          <p className={`text-[10px] ${siteSettings.themeMode === 'dark' ? 'text-slate-400' : 'text-slate-500'}`}>
+                            Eye-friendly dark aesthetic
+                          </p>
+                        </div>
+                      </div>
+                      {siteSettings.themeMode === 'dark' && (
+                        <CheckCircle className="w-5 h-5 text-amber-400 shrink-0" />
+                      )}
+                    </button>
                   </div>
                 </div>
 

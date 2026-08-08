@@ -12,28 +12,112 @@ import {
   YAxis, 
   CartesianGrid, 
   Tooltip, 
-  Legend 
+  Legend
 } from 'recharts';
 import { 
   TrendingUp, 
   BarChart2, 
   Layers, 
   Calendar, 
-  Sparkles, 
-  CheckCircle2, 
-  ShieldCheck, 
-  Users 
+  Sparkles
 } from 'lucide-react';
 
 interface QueryVolumeChartProps {
   queries: StudentQuery[];
 }
 
+interface CustomTooltipProps {
+  active?: boolean;
+  payload?: Array<{
+    name?: string;
+    value?: number;
+    color?: string;
+    dataKey?: string;
+    payload?: {
+      date: string;
+      fullDate: string;
+      Total: number;
+      New: number;
+      Approved: number;
+      Loans: number;
+      Contacted: number;
+    };
+  }>;
+  label?: string;
+}
+
+// Custom Tooltip component for enhanced clarity and interactive detail
+const CustomTooltip = ({ active, payload, label }: CustomTooltipProps) => {
+  if (active && payload && payload.length) {
+    const dataPoint = payload[0].payload;
+    if (!dataPoint) return null;
+    const total = dataPoint.Total || 0;
+
+    return (
+      <div className="bg-slate-900/95 backdrop-blur-md text-slate-100 p-3.5 rounded-xl border border-slate-700/80 shadow-2xl min-w-[220px] space-y-2 text-xs">
+        {/* Tooltip Header */}
+        <div className="flex items-center justify-between pb-2 border-b border-slate-800 gap-3">
+          <div className="flex items-center gap-1.5 font-bold text-slate-200">
+            <Calendar className="w-3.5 h-3.5 text-blue-400" />
+            <span>{dataPoint.fullDate ? new Date(dataPoint.fullDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : label}</span>
+          </div>
+          <span className="bg-blue-500/20 text-blue-300 border border-blue-500/30 font-black text-[10px] px-2 py-0.5 rounded-full">
+            {total} {total === 1 ? 'Inquiry' : 'Inquiries'}
+          </span>
+        </div>
+
+        {/* Detailed Metrics Breakdown */}
+        <div className="space-y-1.5 pt-0.5">
+          {payload.map((entry, index) => {
+            const val = entry.value || 0;
+            const pct = total > 0 ? Math.round((val / total) * 100) : 0;
+            return (
+              <div key={`item-${index}`} className="flex items-center justify-between gap-3 text-slate-300">
+                <div className="flex items-center gap-2">
+                  <span 
+                    className="w-2.5 h-2.5 rounded-full shrink-0 shadow-xs" 
+                    style={{ backgroundColor: entry.color || '#3b82f6' }} 
+                  />
+                  <span className="font-semibold text-slate-300">{entry.name}:</span>
+                </div>
+                <div className="flex items-baseline gap-1 font-mono">
+                  <span className="font-black text-white">{val}</span>
+                  {total > 0 && entry.dataKey !== 'Total' && (
+                    <span className="text-[10px] text-slate-400 font-sans">({pct}%)</span>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Breakdown by Status Pills if available */}
+        <div className="pt-2 border-t border-slate-800/80 grid grid-cols-3 gap-1.5 text-[10px] text-center font-bold">
+          <div className="bg-rose-950/40 border border-rose-800/40 text-rose-300 rounded-md py-0.5 px-1">
+            <span className="block text-[9px] text-rose-400/80 font-normal">New</span>
+            {dataPoint.New || 0}
+          </div>
+          <div className="bg-blue-950/40 border border-blue-800/40 text-blue-300 rounded-md py-0.5 px-1">
+            <span className="block text-[9px] text-blue-400/80 font-normal">Contacted</span>
+            {dataPoint.Contacted || 0}
+          </div>
+          <div className="bg-emerald-950/40 border border-emerald-800/40 text-emerald-300 rounded-md py-0.5 px-1">
+            <span className="block text-[9px] text-emerald-400/80 font-normal">Approved</span>
+            {dataPoint.Approved || 0}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return null;
+};
+
 export default function QueryVolumeChart({ queries }: QueryVolumeChartProps) {
   const [chartType, setChartType] = useState<'area' | 'bar' | 'stacked'>('area');
   const [timeRange, setTimeRange] = useState<30 | 14 | 7>(30);
 
-  // Generate 30-day aggregated data from queries
+  // Generate N-day aggregated data from queries
   const chartData = useMemo(() => {
     const dataMap: { [key: string]: { 
       date: string; 
@@ -221,8 +305,8 @@ export default function QueryVolumeChart({ queries }: QueryVolumeChartProps) {
         </div>
       </div>
 
-      {/* Chart Canvas */}
-      <div className="w-full h-[280px] pt-2">
+      {/* Responsive Chart Container */}
+      <div className="w-full h-[300px] sm:h-[320px] pt-2">
         <ResponsiveContainer width="100%" height="100%">
           {chartType === 'area' ? (
             <AreaChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
@@ -249,18 +333,8 @@ export default function QueryVolumeChart({ queries }: QueryVolumeChartProps) {
                 tickLine={false} 
                 axisLine={false} 
               />
-              <Tooltip 
-                contentStyle={{ 
-                  backgroundColor: '#0f172a', 
-                  borderColor: '#1e293b', 
-                  borderRadius: '0.75rem', 
-                  color: '#f8fafc',
-                  fontSize: '12px',
-                  boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.3)'
-                }}
-                labelStyle={{ fontWeight: 'bold', color: '#93c5fd', marginBottom: '4px' }}
-              />
-              <Legend wrapperStyle={{ paddingTop: '10px', fontSize: '12px' }} />
+              <Tooltip content={<CustomTooltip />} />
+              <Legend wrapperStyle={{ paddingTop: '12px', fontSize: '12px' }} />
               <Area 
                 type="monotone" 
                 dataKey="Total" 
@@ -269,6 +343,7 @@ export default function QueryVolumeChart({ queries }: QueryVolumeChartProps) {
                 strokeWidth={2.5} 
                 fillOpacity={1} 
                 fill="url(#totalColor)" 
+                activeDot={{ r: 6, strokeWidth: 2, stroke: '#ffffff' }}
               />
               <Area 
                 type="monotone" 
@@ -278,6 +353,7 @@ export default function QueryVolumeChart({ queries }: QueryVolumeChartProps) {
                 strokeWidth={2} 
                 fillOpacity={1} 
                 fill="url(#approvedColor)" 
+                activeDot={{ r: 5, strokeWidth: 2, stroke: '#ffffff' }}
               />
             </AreaChart>
           ) : chartType === 'bar' ? (
@@ -295,17 +371,8 @@ export default function QueryVolumeChart({ queries }: QueryVolumeChartProps) {
                 tickLine={false} 
                 axisLine={false} 
               />
-              <Tooltip 
-                contentStyle={{ 
-                  backgroundColor: '#0f172a', 
-                  borderColor: '#1e293b', 
-                  borderRadius: '0.75rem', 
-                  color: '#f8fafc',
-                  fontSize: '12px'
-                }}
-                labelStyle={{ fontWeight: 'bold', color: '#93c5fd' }}
-              />
-              <Legend wrapperStyle={{ paddingTop: '10px', fontSize: '12px' }} />
+              <Tooltip content={<CustomTooltip />} />
+              <Legend wrapperStyle={{ paddingTop: '12px', fontSize: '12px' }} />
               <Bar dataKey="Total" name="Total Inquiries" fill="#2563eb" radius={[4, 4, 0, 0]} />
               <Bar dataKey="Loans" name="Loan/Credit Card Requests" fill="#f59e0b" radius={[4, 4, 0, 0]} />
             </BarChart>
@@ -324,17 +391,8 @@ export default function QueryVolumeChart({ queries }: QueryVolumeChartProps) {
                 tickLine={false} 
                 axisLine={false} 
               />
-              <Tooltip 
-                contentStyle={{ 
-                  backgroundColor: '#0f172a', 
-                  borderColor: '#1e293b', 
-                  borderRadius: '0.75rem', 
-                  color: '#f8fafc',
-                  fontSize: '12px'
-                }}
-                labelStyle={{ fontWeight: 'bold', color: '#93c5fd' }}
-              />
-              <Legend wrapperStyle={{ paddingTop: '10px', fontSize: '12px' }} />
+              <Tooltip content={<CustomTooltip />} />
+              <Legend wrapperStyle={{ paddingTop: '12px', fontSize: '12px' }} />
               <Bar dataKey="New" name="New Unprocessed" stackId="a" fill="#ef4444" radius={[0, 0, 0, 0]} />
               <Bar dataKey="Contacted" name="Contacted / In Review" stackId="a" fill="#3b82f6" radius={[0, 0, 0, 0]} />
               <Bar dataKey="Approved" name="Approved" stackId="a" fill="#10b981" radius={[4, 4, 0, 0]} />
@@ -347,7 +405,7 @@ export default function QueryVolumeChart({ queries }: QueryVolumeChartProps) {
       <div className="flex items-center justify-between text-[11px] text-slate-500 pt-2 border-t border-slate-100 flex-wrap gap-2">
         <span className="flex items-center gap-1.5 font-medium">
           <Sparkles className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-          Real-time query submission tracking updated automatically from MongoDB & local cache.
+          Interactive trend visualization powered by Recharts with custom tooltips and responsive viewport auto-scaling.
         </span>
         <span className="font-semibold text-slate-700">
           Total Leads Logged: <strong className="text-slate-900 font-extrabold">{queries.length}</strong>

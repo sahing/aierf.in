@@ -10,7 +10,9 @@ import {
   Briefcase, 
   Building2, 
   Sparkles,
-  ChevronRight
+  ChevronRight,
+  X,
+  Filter
 } from 'lucide-react';
 
 interface FeaturedCoursesProps {
@@ -39,24 +41,34 @@ export default function FeaturedCourses({
     'Commerce'
   ];
 
-  const filteredCourses = courses.filter((c) => {
-    if (!c.isActive) return false;
-    const matchesCategory = selectedCategory === 'All' || c.category === selectedCategory;
-    const matchesSearch = 
-      c.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      c.category.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      c.eligibility.toLowerCase().includes(searchQuery.toLowerCase());
-    return matchesCategory && matchesSearch;
+  const activeCourses = courses.filter((c) => c.isActive !== false);
+
+  const filteredCourses = activeCourses.filter((c) => {
+    const matchesCategory = selectedCategory === 'All' || c.category.toLowerCase() === selectedCategory.toLowerCase();
+    
+    if (!searchQuery.trim()) return matchesCategory;
+
+    const query = searchQuery.toLowerCase().trim();
+    const matchesTitle = c.title.toLowerCase().includes(query);
+    const matchesCat = c.category.toLowerCase().includes(query);
+    const matchesEligibility = c.eligibility.toLowerCase().includes(query);
+    const matchesDesc = c.description ? c.description.toLowerCase().includes(query) : false;
+    const matchesCareers = c.careerProspects ? c.careerProspects.some(cp => cp.toLowerCase().includes(query)) : false;
+
+    return matchesCategory && (matchesTitle || matchesCat || matchesEligibility || matchesDesc || matchesCareers);
   });
+
+  const isFiltering = selectedCategory !== 'All' || searchQuery.trim() !== '';
 
   return (
     <section id="courses" className="py-16 bg-white border-b border-slate-200">
       <div className="max-w-7xl mx-auto px-4">
         
         {/* Section Header */}
-        <div className="flex flex-col md:flex-row md:items-end justify-between mb-10 gap-4">
+        <div className="flex flex-col md:flex-row md:items-end justify-between mb-8 gap-6">
           <div>
-            <span className="text-xs font-bold uppercase tracking-wider text-blue-800 bg-blue-100 px-3 py-1 rounded-full border border-blue-200">
+            <span className="text-xs font-bold uppercase tracking-wider text-blue-800 bg-blue-100 px-3 py-1 rounded-full border border-blue-200 inline-flex items-center gap-1.5">
+              <GraduationCap className="w-3.5 h-3.5 text-blue-700" />
               Study Opportunities
             </span>
             <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-2">
@@ -67,45 +79,107 @@ export default function FeaturedCourses({
             </p>
           </div>
 
-          {/* Search Box */}
-          <div className="relative w-full md:w-72">
-            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input
-              type="text"
-              placeholder="Search course name or field..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:bg-white"
-            />
+          {/* Interactive Search Bar */}
+          <div className="w-full md:w-80 flex flex-col gap-1.5">
+            <label htmlFor="course-search-input" className="text-[11px] font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1">
+              <Search className="w-3 h-3 text-blue-600" /> Filter Courses
+            </label>
+            <div className="relative w-full">
+              <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+              <input
+                id="course-search-input"
+                type="text"
+                placeholder="Search by course name or category..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="w-full pl-9 pr-9 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-transparent focus:bg-white transition-all shadow-xs"
+                aria-label="Search course name or category"
+              />
+              {searchQuery && (
+                <button
+                  onClick={() => setSearchQuery('')}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 rounded-full transition-colors"
+                  title="Clear search"
+                  aria-label="Clear search text"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
           </div>
         </div>
 
-        {/* Category Pills */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-4 mb-8 scrollbar-none">
-          {categories.map((cat) => (
-            <button
-              key={cat}
-              onClick={() => setSelectedCategory(cat)}
-              className={`px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all ${
-                selectedCategory === cat
-                  ? 'bg-blue-700 text-white shadow-xs'
-                  : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
-              }`}
-            >
-              {cat}
-            </button>
-          ))}
+        {/* Category Pills & Filter Feedback Row */}
+        <div className="space-y-3 mb-8">
+          <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none">
+            {categories.map((cat) => (
+              <button
+                key={cat}
+                onClick={() => setSelectedCategory(cat)}
+                className={`px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all ${
+                  selectedCategory === cat
+                    ? 'bg-blue-700 text-white shadow-xs'
+                    : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+                }`}
+              >
+                {cat}
+              </button>
+            ))}
+          </div>
+
+          {/* Active Filter Indicators & Results Count */}
+          <div className="flex items-center justify-between flex-wrap gap-2 text-xs text-slate-600 pt-1 border-t border-slate-100">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="font-semibold text-slate-700 flex items-center gap-1">
+                <Filter className="w-3.5 h-3.5 text-blue-600" />
+                Showing <strong className="text-slate-900 font-extrabold">{filteredCourses.length}</strong> of {activeCourses.length} programs
+              </span>
+
+              {isFiltering && (
+                <div className="flex items-center gap-1.5 ml-1">
+                  {selectedCategory !== 'All' && (
+                    <span className="inline-flex items-center gap-1 bg-blue-50 text-blue-800 text-[11px] font-bold px-2 py-0.5 rounded-md border border-blue-200">
+                      Category: {selectedCategory}
+                      <button onClick={() => setSelectedCategory('All')} className="hover:text-blue-900">
+                        <X className="w-3 h-3" />
+                      </button>
+                    </span>
+                  )}
+                  {searchQuery.trim() && (
+                    <span className="inline-flex items-center gap-1 bg-slate-100 text-slate-800 text-[11px] font-bold px-2 py-0.5 rounded-md border border-slate-200">
+                      Keyword: &quot;{searchQuery.trim()}&quot;
+                      <button onClick={() => setSearchQuery('')} className="hover:text-slate-900">
+                        <X className="w-3 h-3" />
+                      </button>
+                    </span>
+                  )}
+                  <button
+                    onClick={() => { setSelectedCategory('All'); setSearchQuery(''); }}
+                    className="text-[11px] font-bold text-blue-700 hover:underline ml-1"
+                  >
+                    Clear All
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
         </div>
 
         {/* Courses Cards Grid */}
         {filteredCourses.length === 0 ? (
           <div className="bg-slate-50 border border-dashed border-slate-300 rounded-2xl p-12 text-center max-w-md mx-auto">
             <GraduationCap className="w-12 h-12 mx-auto text-slate-400 mb-2" />
-            <p className="text-sm font-bold text-slate-800">No courses match your search.</p>
-            <p className="text-xs text-slate-500 mt-1">Try resetting filters or searching another keyword.</p>
+            <p className="text-sm font-bold text-slate-800">No courses match your search criteria.</p>
+            <p className="text-xs text-slate-500 mt-1">
+              {searchQuery ? (
+                <>No results found for &quot;{searchQuery}&quot;.</>
+              ) : (
+                'No courses found in this category.'
+              )} Try searching another keyword or resetting filters.
+            </p>
             <button
               onClick={() => { setSelectedCategory('All'); setSearchQuery(''); }}
-              className="mt-4 bg-blue-700 text-white text-xs font-bold px-4 py-2 rounded-lg"
+              className="mt-4 bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold px-4 py-2 rounded-xl transition-colors shadow-xs"
             >
               Reset Filters
             </button>

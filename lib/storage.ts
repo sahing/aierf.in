@@ -11,6 +11,12 @@ export interface SiteSettings {
   heroImageUrl: string;
   instituteName: string;
   instituteTagline: string;
+  whatsappEnabled?: boolean;
+  whatsappNumber?: string;
+  whatsappDefaultMessage?: string;
+  whatsappSupportAgentName?: string;
+  whatsappSupportAgentRole?: string;
+  themeMode?: 'light' | 'dark';
 }
 
 export interface StaffPermissions {
@@ -49,6 +55,12 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   heroImageUrl: 'https://images.unsplash.com/photo-1541829070764-84a7d30dd3f3?auto=format&fit=crop&w=1200&q=80',
   instituteName: 'Angel Institute (AIERF)',
   instituteTagline: 'Educational Research & Foundation',
+  whatsappEnabled: true,
+  whatsappNumber: '+919876543210',
+  whatsappDefaultMessage: 'Hello Angel Institute! I need student admission counselling & course fee details.',
+  whatsappSupportAgentName: 'AIERF Admission Helpline',
+  whatsappSupportAgentRole: 'Senior Admission Counsellor',
+  themeMode: 'light',
 };
 
 export const DEFAULT_STAFF_USERS: StaffUser[] = [
@@ -159,6 +171,65 @@ export const saveStoredQueries = (queries: StudentQuery[]): void => {
   }
 };
 
+export const triggerAdminEmailNotification = async (query: StudentQuery): Promise<{ success: boolean; message?: string }> => {
+  try {
+    const res = await fetch('/api/notify-admin-email', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ query }),
+    });
+    const data = await res.json();
+    return { success: data.status === 'success', message: data.message || data.error };
+  } catch (err: any) {
+    console.error('Failed to dispatch admin email notification:', err);
+    return { success: false, message: err.message };
+  }
+};
+
+export const getOverdueNewQueries = (queries: StudentQuery[]): StudentQuery[] => {
+  const now = Date.now();
+  const OVERDUE_THRESHOLD_MS = 48 * 60 * 60 * 1000; // 48 Hours
+  return queries.filter((q) => {
+    if (q.status !== 'New') return false;
+    if (!q.createdAt) return false;
+    const ageMs = now - new Date(q.createdAt).getTime();
+    return ageMs >= OVERDUE_THRESHOLD_MS;
+  });
+};
+
+export const triggerOverdueQueryReminders = async (
+  queries: StudentQuery[],
+  forceQueryId?: string
+): Promise<{ success: boolean; message?: string; updatedQueries?: StudentQuery[]; processedCount?: number }> => {
+  try {
+    const res = await fetch('/api/notify-overdue-queries', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ queries, forceQueryId }),
+    });
+    const data = await res.json();
+    if (data.status === 'success' && data.updatedQueries) {
+      saveStoredQueries(data.updatedQueries);
+    }
+    return {
+      success: data.status === 'success',
+      message: data.message || data.error,
+      updatedQueries: data.updatedQueries,
+      processedCount: data.processedCount || 0,
+    };
+  } catch (err: any) {
+    console.error('Failed to trigger overdue query reminders:', err);
+    return { success: false, message: err.message };
+  }
+};
+
+export const submitStudentQuery = (newQuery: StudentQuery): void => {
+  const existing = getStoredQueries();
+  saveStoredQueries([newQuery, ...existing]);
+  // Automated email trigger to administrator
+  triggerAdminEmailNotification(newQuery);
+};
+
 export const getStoredSiteSettings = (): SiteSettings => {
   if (typeof window === 'undefined') return DEFAULT_SITE_SETTINGS;
   try {
@@ -167,7 +238,7 @@ export const getStoredSiteSettings = (): SiteSettings => {
       localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(DEFAULT_SITE_SETTINGS));
       return DEFAULT_SITE_SETTINGS;
     }
-    return JSON.parse(item);
+    return { ...DEFAULT_SITE_SETTINGS, ...JSON.parse(item) };
   } catch (e) {
     console.error('Failed to load site settings from storage', e);
     return DEFAULT_SITE_SETTINGS;

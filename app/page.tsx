@@ -18,8 +18,17 @@ import ContactSection from '../components/ContactSection';
 import Footer from '../components/Footer';
 import AdminPanel from '../components/AdminPanel';
 import CounsellingModal from '../components/CounsellingModal';
+import WhatsAppWidget from '../components/WhatsAppWidget';
 
-import { getStoredCourses, getStoredQueries, getStoredSiteSettings, fetchInitialDataFromMongoDB, SiteSettings, DEFAULT_SITE_SETTINGS } from '../lib/storage';
+import { 
+  getStoredCourses, 
+  getStoredQueries, 
+  getStoredSiteSettings, 
+  saveStoredSiteSettings,
+  fetchInitialDataFromMongoDB, 
+  SiteSettings, 
+  DEFAULT_SITE_SETTINGS 
+} from '../lib/storage';
 import { Course, StudentQuery, INITIAL_COURSES, INITIAL_QUERIES } from '../lib/data';
 
 export default function Home() {
@@ -42,6 +51,24 @@ export default function Home() {
       }
     });
   }, []);
+
+  // Update HTML root element class when siteSettings.themeMode changes
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      if (siteSettings.themeMode === 'dark') {
+        document.documentElement.classList.add('dark');
+      } else {
+        document.documentElement.classList.remove('dark');
+      }
+    }
+  }, [siteSettings.themeMode]);
+
+  const handleToggleTheme = () => {
+    const nextTheme: 'light' | 'dark' = siteSettings.themeMode === 'dark' ? 'light' : 'dark';
+    const updatedSettings: SiteSettings = { ...siteSettings, themeMode: nextTheme };
+    setSiteSettings(updatedSettings);
+    saveStoredSiteSettings(updatedSettings);
+  };
 
   // Modals state
   const [adminOpen, setAdminOpen] = useState(false);
@@ -88,7 +115,7 @@ export default function Home() {
   const newQueriesCount = queries.filter((q) => q.status === 'New').length;
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 font-sans selection:bg-amber-400 selection:text-slate-950 flex flex-col justify-between">
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans selection:bg-amber-400 selection:text-slate-950 flex flex-col justify-between transition-colors duration-300">
       
       {/* Header Navigation */}
       <Header
@@ -98,6 +125,8 @@ export default function Home() {
         onOpenCounselingModal={() => handleOpenCounselingModal('Counselling')}
         newQueriesCount={newQueriesCount}
         siteSettings={siteSettings}
+        onToggleTheme={handleToggleTheme}
+        themeMode={siteSettings.themeMode}
       />
 
       {/* Main Page Layout Sections */}
@@ -258,6 +287,12 @@ export default function Home() {
         prefilledCourse={selectedCourseForModal}
         prefilledService={selectedServiceForModal}
         onQuerySubmitted={refreshData}
+      />
+
+      {/* Floating WhatsApp Contact & Chat Support Widget */}
+      <WhatsAppWidget
+        siteSettings={siteSettings}
+        onOpenCounselingModal={handleOpenCounselingModal}
       />
 
     </div>

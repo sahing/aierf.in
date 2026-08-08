@@ -20,9 +20,11 @@ export interface StudentQuery {
   currentQualification: string;
   serviceNeeded: 'Counselling' | 'Education Loan' | 'Scholarship' | 'Admission Support' | 'Student Credit Card' | 'Passport & Visa';
   message: string;
-  status: 'New' | 'Under Review' | 'Contacted' | 'Approved' | 'Closed';
+  status: 'New' | 'Under Review' | 'Contacted' | 'Approved' | 'Closed' | 'Resolved';
   createdAt: string;
   counselorNotes?: string;
+  reminderSentAt?: string;
+  reminderCount?: number;
 }
 
 export interface ServiceDetail {
@@ -181,6 +183,18 @@ export const INITIAL_QUERIES: StudentQuery[] = [
     message: 'Looking for assistance with West Bengal Student Credit Card loan application for B.Tech admission.',
     status: 'New',
     createdAt: '2026-08-06T09:15:00Z'
+  },
+  {
+    id: 'q-105',
+    name: 'Rajesh Mondal',
+    mobile: '+91 98765 12340',
+    email: 'rajesh.mondal@example.com',
+    courseInterested: 'MBBS Medical Admission',
+    currentQualification: '10+2 Science (PCB) - 86%',
+    serviceNeeded: 'Counselling',
+    message: 'Urgent counselling requested for NMC recognized medical college seat matrix and fee structure in West Bengal and Karnataka.',
+    status: 'New',
+    createdAt: '2026-08-02T10:00:00Z'
   },
   {
     id: 'q-103',

@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { StudentQuery } from '../lib/data';
-import { saveStoredQueries, getStoredQueries } from '../lib/storage';
+import { submitStudentQuery } from '../lib/storage';
 import { 
   Phone, 
   Mail, 
@@ -12,7 +12,8 @@ import {
   CheckCircle2, 
   MessageSquare,
   Building,
-  UserCheck
+  UserCheck,
+  MailCheck
 } from 'lucide-react';
 
 interface ContactSectionProps {
@@ -48,8 +49,7 @@ export default function ContactSection({ onQuerySubmitted, prefilledCourse = '' 
       createdAt: new Date().toISOString(),
     };
 
-    const existing = getStoredQueries();
-    saveStoredQueries([newQuery, ...existing]);
+    submitStudentQuery(newQuery);
 
     setSubmittedSuccess(true);
     setName('');
@@ -94,6 +94,10 @@ export default function ContactSection({ onQuerySubmitted, prefilledCourse = '' 
                 <p className="text-xs text-slate-600 max-w-md mx-auto leading-relaxed">
                   Thank you! Your application has been logged into our Angel Institute management portal. Our counsellor will call you back shortly on your mobile.
                 </p>
+                <div className="inline-flex items-center justify-center gap-1.5 bg-blue-100/80 text-blue-900 border border-blue-200 px-3.5 py-1.5 rounded-full text-xs font-bold my-1">
+                  <MailCheck className="w-4 h-4 text-blue-700" />
+                  <span>Automated email notification triggered for Administrator</span>
+                </div>
                 <button
                   onClick={() => setSubmittedSuccess(false)}
                   className="bg-blue-700 text-white font-bold text-xs px-5 py-2.5 rounded-xl hover:bg-blue-800 transition-colors"

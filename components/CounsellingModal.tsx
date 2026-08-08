@@ -2,8 +2,8 @@
 
 import React, { useState, useEffect } from 'react';
 import { StudentQuery } from '../lib/data';
-import { saveStoredQueries, getStoredQueries } from '../lib/storage';
-import { X, Sparkles, Send, CheckCircle2, Phone } from 'lucide-react';
+import { submitStudentQuery } from '../lib/storage';
+import { X, Sparkles, Send, CheckCircle2, Phone, MailCheck } from 'lucide-react';
 
 interface CounsellingModalProps {
   isOpen: boolean;
@@ -56,8 +56,7 @@ export default function CounsellingModal({
       createdAt: new Date().toISOString(),
     };
 
-    const existing = getStoredQueries();
-    saveStoredQueries([newQuery, ...existing]);
+    submitStudentQuery(newQuery);
 
     setSubmitted(true);
     if (onQuerySubmitted) onQuerySubmitted();
@@ -111,6 +110,11 @@ export default function CounsellingModal({
               <p className="text-xs text-slate-600 leading-relaxed max-w-xs mx-auto">
                 Thank you, <strong>{name}</strong>! Our senior counsellor will get in touch with you at <strong>{mobile}</strong> shortly.
               </p>
+
+              <div className="inline-flex items-center justify-center gap-1.5 bg-blue-50 text-blue-800 border border-blue-200 px-3 py-1.5 rounded-full text-[11px] font-bold">
+                <MailCheck className="w-3.5 h-3.5 text-blue-600" />
+                <span>Automated administrator email notification triggered</span>
+              </div>
 
               <button
                 onClick={handleReset}

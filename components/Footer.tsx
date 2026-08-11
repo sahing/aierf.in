@@ -12,12 +12,25 @@ import {
   ExternalLink
 } from 'lucide-react';
 
+import { SiteSettings, DEFAULT_SITE_SETTINGS } from '../lib/storage';
+
 export default function Footer({
   onOpenAdmin,
+  siteSettings,
 }: {
   onOpenAdmin: () => void;
+  siteSettings?: SiteSettings;
 }) {
-  const seoKeywords = [
+  const currentSettings = siteSettings || DEFAULT_SITE_SETTINGS;
+
+  const phone = currentSettings.helplinePhone || '+91 81161 31986 / +91 79801 44071';
+  const email = currentSettings.helplineEmail || 'info@aierf.in';
+  const address = currentSettings.officeAddress || 'Rahana 2 No. More, Amdanga, North 24 Parganas, West Bengal, India - 743221';
+  const hours = currentSettings.officeHours || 'Monday – Saturday: 10:00 AM – 6:00 PM';
+  const instName = currentSettings.instituteName || 'Angel Institute (AIERF)';
+  const instTagline = currentSettings.instituteTagline || 'Education & Research Foundation';
+
+  const defaultKeywords = [
     'Education Loan Assistance',
     'Student Credit Card West Bengal',
     'Scholarship Guidance',
@@ -35,6 +48,11 @@ export default function Footer({
     'Overseas Education Guidance'
   ];
 
+  const rawKeywords = currentSettings.seoKeywords;
+  const seoKeywords = rawKeywords
+    ? rawKeywords.split(',').map((k) => k.trim()).filter(Boolean)
+    : defaultKeywords;
+
   return (
     <footer className="bg-slate-950 text-slate-300 pt-16 pb-12 border-t border-slate-800">
       <div className="max-w-7xl mx-auto px-4 space-y-12">
@@ -49,11 +67,11 @@ export default function Footer({
                 <GraduationCap className="w-5 h-5 text-amber-300" />
               </div>
               <div>
-                <h3 className="font-extrabold text-white text-base tracking-tight leading-none">
-                  ANGEL INSTITUTE
+                <h3 className="font-extrabold text-white text-base tracking-tight leading-none uppercase">
+                  {instName}
                 </h3>
                 <p className="text-[11px] font-medium text-slate-400 mt-0.5">
-                  Education & Research Foundation
+                  {instTagline}
                 </p>
               </div>
             </div>
@@ -106,22 +124,22 @@ export default function Footer({
             <div className="space-y-2 text-xs text-slate-400">
               <div className="flex items-start gap-2">
                 <MapPin className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-                <span>Rahana 2 No. More, Amdanga, North 24 Parganas, West Bengal, India</span>
+                <span className="leading-relaxed">{address}</span>
               </div>
 
               <div className="flex items-center gap-2">
                 <Phone className="w-4 h-4 text-amber-400 shrink-0" />
-                <a href="tel:+918116131986" className="hover:text-white font-bold">+91 81161 31986</a> / <a href="tel:+917980144071" className="hover:text-white font-bold">+91 79801 44071</a>
+                <a href={`tel:${phone.split('/')[0].trim().replace(/[^0-9+]/g, '')}`} className="hover:text-white font-bold">{phone}</a>
               </div>
 
               <div className="flex items-center gap-2">
                 <Mail className="w-4 h-4 text-amber-400 shrink-0" />
-                <a href="mailto:info@aierf.in" className="hover:text-white font-bold">info@aierf.in</a>
+                <a href={`mailto:${email}`} className="hover:text-white font-bold">{email}</a>
               </div>
 
               <div className="flex items-center gap-2 pt-1 text-[11px] text-slate-500">
                 <Clock className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                <span>Mon – Sat: 10:00 AM – 6:00 PM</span>
+                <span>{hours}</span>
               </div>
             </div>
 

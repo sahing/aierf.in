@@ -84,6 +84,44 @@ export default function Home() {
     }
   };
 
+  // Dynamic SEO Meta Tag updates from CMS Site Settings
+  useEffect(() => {
+    if (typeof window !== 'undefined' && siteSettings) {
+      if (siteSettings.seoTitle || siteSettings.instituteName) {
+        document.title = siteSettings.seoTitle || siteSettings.instituteName;
+      }
+      
+      const updateMetaTag = (name: string, content: string, isProperty = false) => {
+        if (!content) return;
+        const attr = isProperty ? 'property' : 'name';
+        let element = document.querySelector(`meta[${attr}="${name}"]`);
+        if (!element) {
+          element = document.createElement('meta');
+          element.setAttribute(attr, name);
+          document.head.appendChild(element);
+        }
+        element.setAttribute('content', content);
+      };
+
+      if (siteSettings.seoDescription) {
+        updateMetaTag('description', siteSettings.seoDescription);
+        updateMetaTag('og:description', siteSettings.seoDescription, true);
+      }
+      if (siteSettings.seoKeywords) {
+        updateMetaTag('keywords', siteSettings.seoKeywords);
+      }
+      if (siteSettings.seoAuthor) {
+        updateMetaTag('author', siteSettings.seoAuthor);
+      }
+      if (siteSettings.ogImageUrl) {
+        updateMetaTag('og:image', siteSettings.ogImageUrl, true);
+      }
+      if (siteSettings.seoTitle) {
+        updateMetaTag('og:title', siteSettings.seoTitle, true);
+      }
+    }
+  }, [siteSettings]);
+
   const handleOpenCounselingModal = (serviceType = 'Counselling') => {
     setSelectedCourseForModal('');
     setSelectedServiceForModal(serviceType);
@@ -265,13 +303,14 @@ export default function Home() {
           <ContactSection
             onQuerySubmitted={refreshData}
             prefilledCourse={selectedCourseForModal}
+            siteSettings={siteSettings}
           />
         </motion.div>
 
       </main>
 
       {/* Site Footer */}
-      <Footer onOpenAdmin={() => setAdminOpen(true)} />
+      <Footer onOpenAdmin={() => setAdminOpen(true)} siteSettings={siteSettings} />
 
       {/* Admin Content Manageable Panel Modal */}
       <AdminPanel

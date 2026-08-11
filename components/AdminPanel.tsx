@@ -65,7 +65,8 @@ import {
   Moon,
   Clock,
   AlertTriangle,
-  BellRing
+  BellRing,
+  Upload
 } from 'lucide-react';
 
 interface AdminPanelProps {
@@ -408,9 +409,43 @@ export default function AdminPanel({ isOpen, onClose, onDataChanged }: AdminPane
   const handleSaveCMS = (e: React.FormEvent) => {
     e.preventDefault();
     saveStoredSiteSettings(siteSettings);
-    setCmsSaveMsg({ type: 'success', text: 'CMS site content, hero text, helpline details, and theme color updated live across the website!' });
+    setCmsSaveMsg({ type: 'success', text: 'CMS site settings, contact details, SEO meta tags, and theme saved live and updated across the website!' });
     if (onDataChanged) onDataChanged();
     setTimeout(() => setCmsSaveMsg(null), 3500);
+  };
+
+  const handleExportSettingsJSON = () => {
+    const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(siteSettings, null, 2));
+    const downloadAnchor = document.createElement('a');
+    downloadAnchor.setAttribute("href", dataStr);
+    downloadAnchor.setAttribute("download", `aierf-site-settings-${new Date().toISOString().slice(0, 10)}.json`);
+    document.body.appendChild(downloadAnchor);
+    downloadAnchor.click();
+    downloadAnchor.remove();
+    setCmsSaveMsg({ type: 'success', text: 'Downloaded aierf-site-settings.json backup file successfully!' });
+    setTimeout(() => setCmsSaveMsg(null), 3000);
+  };
+
+  const handleImportSettingsJSON = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const fileReader = new FileReader();
+    if (e.target.files && e.target.files[0]) {
+      fileReader.readAsText(e.target.files[0], "UTF-8");
+      fileReader.onload = (event) => {
+        try {
+          const parsed = JSON.parse(event.target?.result as string);
+          if (parsed && typeof parsed === 'object') {
+            const merged = { ...siteSettings, ...parsed };
+            setSiteSettings(merged);
+            saveStoredSiteSettings(merged);
+            setCmsSaveMsg({ type: 'success', text: 'Site settings file imported and replaced successfully!' });
+            if (onDataChanged) onDataChanged();
+            setTimeout(() => setCmsSaveMsg(null), 3500);
+          }
+        } catch (err) {
+          setCmsSaveMsg({ type: 'error', text: 'Invalid JSON settings file format.' });
+        }
+      };
+    }
   };
 
   const handleToggleStaffPermission = (staffId: string, permKey: keyof StaffUser['permissions']) => {
@@ -1535,14 +1570,34 @@ export default function AdminPanel({ isOpen, onClose, onDataChanged }: AdminPane
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
                     <Sparkles className="w-5 h-5 text-amber-400" />
-                    <h3 className="text-lg font-black text-white">Simple CMS & Website Live Customizer</h3>
+                    <h3 className="text-lg font-black text-white">Site CMS, Contact & SEO Management Portal</h3>
                   </div>
                   <p className="text-xs text-blue-200">
-                    Changes made here directly update text copy, helpline contacts, announcement notices, background photos, and primary theme colors across the public application.
+                    Directly manage site-wide text copy, official helpline contact numbers, headquarters addresses, social media, and search engine SEO meta parameters.
                   </p>
                 </div>
-                <div className="bg-white/10 backdrop-blur-xs px-4 py-2 rounded-xl text-xs font-semibold text-amber-300 border border-white/20 self-start md:self-center">
-                  Live Editing Mode Active
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleExportSettingsJSON}
+                    className="bg-white/10 hover:bg-white/20 text-white text-xs font-bold px-3 py-2 rounded-xl border border-white/20 flex items-center gap-1.5 transition-colors"
+                    title="Export backup configuration file"
+                  >
+                    <Download className="w-3.5 h-3.5 text-amber-400" />
+                    <span>Backup Config JSON</span>
+                  </button>
+
+                  <label className="bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold px-3 py-2 rounded-xl cursor-pointer flex items-center gap-1.5 transition-colors shadow-xs">
+                    <Upload className="w-3.5 h-3.5 text-slate-950" />
+                    <span>Import/Replace File</span>
+                    <input
+                      type="file"
+                      accept=".json"
+                      onChange={handleImportSettingsJSON}
+                      className="hidden"
+                    />
+                  </label>
                 </div>
               </div>
 
@@ -1557,11 +1612,11 @@ export default function AdminPanel({ isOpen, onClose, onDataChanged }: AdminPane
 
               <form onSubmit={handleSaveCMS} className="space-y-6">
                 
-                {/* 1. Main Banner & Hero Content */}
+                {/* 1. Brand Identity & Hero Banner Content */}
                 <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4">
                   <div className="flex items-center gap-2 text-slate-900 font-extrabold pb-3 border-b border-slate-100">
                     <Type className="w-5 h-5 text-blue-700" />
-                    <h4 className="text-sm uppercase tracking-wider text-slate-800">1. Hero Title & Subtitle Copy</h4>
+                    <h4 className="text-sm uppercase tracking-wider text-slate-800">1. Brand Identity & Main Hero Headlines</h4>
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
@@ -1570,7 +1625,7 @@ export default function AdminPanel({ isOpen, onClose, onDataChanged }: AdminPane
                       <input
                         type="text"
                         required
-                        value={siteSettings.instituteName}
+                        value={siteSettings.instituteName || ''}
                         onChange={(e) => setSiteSettings({ ...siteSettings, instituteName: e.target.value })}
                         className="w-full p-2.5 border border-slate-300 rounded-xl font-bold text-slate-900 bg-slate-50 focus:bg-white"
                       />
@@ -1581,7 +1636,7 @@ export default function AdminPanel({ isOpen, onClose, onDataChanged }: AdminPane
                       <input
                         type="text"
                         required
-                        value={siteSettings.instituteTagline}
+                        value={siteSettings.instituteTagline || ''}
                         onChange={(e) => setSiteSettings({ ...siteSettings, instituteTagline: e.target.value })}
                         className="w-full p-2.5 border border-slate-300 rounded-xl font-medium text-slate-900 bg-slate-50 focus:bg-white"
                       />
@@ -1593,7 +1648,7 @@ export default function AdminPanel({ isOpen, onClose, onDataChanged }: AdminPane
                     <input
                       type="text"
                       required
-                      value={siteSettings.heroTitle}
+                      value={siteSettings.heroTitle || ''}
                       onChange={(e) => setSiteSettings({ ...siteSettings, heroTitle: e.target.value })}
                       className="w-full p-2.5 border border-slate-300 rounded-xl font-bold text-slate-900 text-sm bg-slate-50 focus:bg-white"
                     />
@@ -1604,40 +1659,41 @@ export default function AdminPanel({ isOpen, onClose, onDataChanged }: AdminPane
                     <textarea
                       rows={3}
                       required
-                      value={siteSettings.heroSubtitle}
+                      value={siteSettings.heroSubtitle || ''}
                       onChange={(e) => setSiteSettings({ ...siteSettings, heroSubtitle: e.target.value })}
                       className="w-full p-2.5 border border-slate-300 rounded-xl text-xs text-slate-900 bg-slate-50 focus:bg-white leading-relaxed"
                     />
                   </div>
                 </div>
 
-                {/* 2. Top Bar Notice & Emergency Helpline */}
+                {/* 2. Contact Details & Headquarters Management */}
                 <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4">
                   <div className="flex items-center gap-2 text-slate-900 font-extrabold pb-3 border-b border-slate-100">
-                    <Globe className="w-5 h-5 text-emerald-700" />
-                    <h4 className="text-sm uppercase tracking-wider text-slate-800">2. Announcement Bar & Emergency Helpline</h4>
+                    <Phone className="w-5 h-5 text-emerald-600" />
+                    <h4 className="text-sm uppercase tracking-wider text-slate-800">2. Contact Details & Office Addresses CMS</h4>
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
                     <div>
-                      <label className="block font-bold text-slate-800 mb-1">Top Announcement Notice *</label>
+                      <label className="block font-bold text-slate-800 mb-1">Primary Helpline Phone Number(s) *</label>
                       <input
                         type="text"
                         required
-                        value={siteSettings.announcementBar}
-                        onChange={(e) => setSiteSettings({ ...siteSettings, announcementBar: e.target.value })}
-                        className="w-full p-2.5 border border-slate-300 rounded-xl text-slate-900 bg-slate-50 focus:bg-white"
+                        value={siteSettings.helplinePhone || ''}
+                        onChange={(e) => setSiteSettings({ ...siteSettings, helplinePhone: e.target.value })}
+                        className="w-full p-2.5 border border-slate-300 rounded-xl font-bold text-slate-900 bg-slate-50 focus:bg-white"
+                        placeholder="+91 81161 31986 / +91 79801 44071"
                       />
                     </div>
 
                     <div>
-                      <label className="block font-bold text-slate-800 mb-1">Helpline Phone Number(s) *</label>
+                      <label className="block font-bold text-slate-800 mb-1">Secondary / Direct Phone Number</label>
                       <input
                         type="text"
-                        required
-                        value={siteSettings.helplinePhone}
-                        onChange={(e) => setSiteSettings({ ...siteSettings, helplinePhone: e.target.value })}
-                        className="w-full p-2.5 border border-slate-300 rounded-xl font-semibold text-slate-900 bg-slate-50 focus:bg-white"
+                        value={siteSettings.secondaryPhone || ''}
+                        onChange={(e) => setSiteSettings({ ...siteSettings, secondaryPhone: e.target.value })}
+                        className="w-full p-2.5 border border-slate-300 rounded-xl font-bold text-slate-900 bg-slate-50 focus:bg-white"
+                        placeholder="+91 79801 44071"
                       />
                     </div>
 
@@ -1646,17 +1702,207 @@ export default function AdminPanel({ isOpen, onClose, onDataChanged }: AdminPane
                       <input
                         type="email"
                         required
-                        value={siteSettings.helplineEmail}
+                        value={siteSettings.helplineEmail || ''}
                         onChange={(e) => setSiteSettings({ ...siteSettings, helplineEmail: e.target.value })}
+                        className="w-full p-2.5 border border-slate-300 rounded-xl text-slate-900 bg-slate-50 focus:bg-white"
+                        placeholder="info@aierf.in"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block font-bold text-slate-800 mb-1">Office Hours / Working Schedule *</label>
+                      <input
+                        type="text"
+                        required
+                        value={siteSettings.officeHours || ''}
+                        onChange={(e) => setSiteSettings({ ...siteSettings, officeHours: e.target.value })}
+                        className="w-full p-2.5 border border-slate-300 rounded-xl text-slate-900 bg-slate-50 focus:bg-white"
+                        placeholder="Monday – Saturday: 10:00 AM – 6:00 PM (Sunday: By Appointment)"
+                      />
+                    </div>
+
+                    <div className="md:col-span-2">
+                      <label className="block font-bold text-slate-800 mb-1">Head Office Full Address *</label>
+                      <input
+                        type="text"
+                        required
+                        value={siteSettings.officeAddress || ''}
+                        onChange={(e) => setSiteSettings({ ...siteSettings, officeAddress: e.target.value })}
+                        className="w-full p-2.5 border border-slate-300 rounded-xl text-slate-900 bg-slate-50 focus:bg-white font-medium"
+                        placeholder="Rahana 2 No. More, Amdanga, North 24 Parganas, West Bengal, India - 743221"
+                      />
+                    </div>
+
+                    <div className="md:col-span-2">
+                      <label className="block font-bold text-slate-800 mb-1">Regional Branch Office Address</label>
+                      <input
+                        type="text"
+                        value={siteSettings.regionalBranchAddress || ''}
+                        onChange={(e) => setSiteSettings({ ...siteSettings, regionalBranchAddress: e.target.value })}
+                        className="w-full p-2.5 border border-slate-300 rounded-xl text-slate-900 bg-slate-50 focus:bg-white font-medium"
+                        placeholder="Siliguri Branch Office, Hill Cart Road, Siliguri, West Bengal, India"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Social Media Links */}
+                  <div className="pt-3 border-t border-slate-100">
+                    <h5 className="text-xs font-bold text-slate-700 uppercase mb-3">Official Social Media Profiles</h5>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 text-xs">
+                      <div>
+                        <label className="block font-bold text-slate-700 mb-1">Facebook Page URL</label>
+                        <input
+                          type="url"
+                          value={siteSettings.facebookUrl || ''}
+                          onChange={(e) => setSiteSettings({ ...siteSettings, facebookUrl: e.target.value })}
+                          className="w-full p-2 border border-slate-300 rounded-lg text-slate-900 bg-slate-50"
+                          placeholder="https://facebook.com/..."
+                        />
+                      </div>
+                      <div>
+                        <label className="block font-bold text-slate-700 mb-1">Instagram URL</label>
+                        <input
+                          type="url"
+                          value={siteSettings.instagramUrl || ''}
+                          onChange={(e) => setSiteSettings({ ...siteSettings, instagramUrl: e.target.value })}
+                          className="w-full p-2 border border-slate-300 rounded-lg text-slate-900 bg-slate-50"
+                          placeholder="https://instagram.com/..."
+                        />
+                      </div>
+                      <div>
+                        <label className="block font-bold text-slate-700 mb-1">YouTube Channel URL</label>
+                        <input
+                          type="url"
+                          value={siteSettings.youtubeUrl || ''}
+                          onChange={(e) => setSiteSettings({ ...siteSettings, youtubeUrl: e.target.value })}
+                          className="w-full p-2 border border-slate-300 rounded-lg text-slate-900 bg-slate-50"
+                          placeholder="https://youtube.com/..."
+                        />
+                      </div>
+                      <div>
+                        <label className="block font-bold text-slate-700 mb-1">LinkedIn URL</label>
+                        <input
+                          type="url"
+                          value={siteSettings.linkedinUrl || ''}
+                          onChange={(e) => setSiteSettings({ ...siteSettings, linkedinUrl: e.target.value })}
+                          className="w-full p-2 border border-slate-300 rounded-lg text-slate-900 bg-slate-50"
+                          placeholder="https://linkedin.com/..."
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 3. SEO & Search Engine Optimization Management */}
+                <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4">
+                  <div className="flex items-center gap-2 text-slate-900 font-extrabold pb-3 border-b border-slate-100">
+                    <Globe className="w-5 h-5 text-indigo-700" />
+                    <h4 className="text-sm uppercase tracking-wider text-slate-800">3. Search Engine Optimization (SEO) Management CMS</h4>
+                  </div>
+
+                  <p className="text-xs text-slate-500">
+                    Configure meta title, description, and search keywords for higher visibility on Google, Bing, and social sharing previews.
+                  </p>
+
+                  <div className="space-y-4 text-xs">
+                    <div>
+                      <label className="block font-bold text-slate-800 mb-1">Meta Title Tag (&lt;title&gt;) *</label>
+                      <input
+                        type="text"
+                        required
+                        value={siteSettings.seoTitle || ''}
+                        onChange={(e) => setSiteSettings({ ...siteSettings, seoTitle: e.target.value })}
+                        className="w-full p-2.5 border border-slate-300 rounded-xl font-bold text-slate-900 bg-slate-50 focus:bg-white"
+                        placeholder="Angel Institute (AIERF) | Higher Education & Student Credit Card Admissions"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block font-bold text-slate-800 mb-1">Meta Description *</label>
+                      <textarea
+                        rows={3}
+                        required
+                        value={siteSettings.seoDescription || ''}
+                        onChange={(e) => setSiteSettings({ ...siteSettings, seoDescription: e.target.value })}
+                        className="w-full p-2.5 border border-slate-300 rounded-xl text-slate-900 bg-slate-50 focus:bg-white leading-relaxed"
+                        placeholder="Angel Institute of Educational Research & Foundation (AIERF) provides direct college admission guidance..."
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block font-bold text-slate-800 mb-1">Meta Keywords (Comma-separated) *</label>
+                      <textarea
+                        rows={2}
+                        required
+                        value={siteSettings.seoKeywords || ''}
+                        onChange={(e) => setSiteSettings({ ...siteSettings, seoKeywords: e.target.value })}
+                        className="w-full p-2.5 border border-slate-300 rounded-xl text-slate-900 bg-slate-50 focus:bg-white leading-relaxed"
+                        placeholder="Education Loan Assistance, Student Credit Card West Bengal, Scholarship Guidance, Career Counselling, Admission Consultancy, MBBS Admission"
+                      />
+                      <p className="text-[10px] text-slate-400 mt-1">These keywords appear as interactive tags in the website footer.</p>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                      <div>
+                        <label className="block font-bold text-slate-800 mb-1">Canonical Domain URL</label>
+                        <input
+                          type="url"
+                          value={siteSettings.canonicalUrl || ''}
+                          onChange={(e) => setSiteSettings({ ...siteSettings, canonicalUrl: e.target.value })}
+                          className="w-full p-2.5 border border-slate-300 rounded-xl text-slate-900 bg-slate-50 focus:bg-white"
+                          placeholder="https://aierf.in"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block font-bold text-slate-800 mb-1">OpenGraph Share Image URL</label>
+                        <input
+                          type="url"
+                          value={siteSettings.ogImageUrl || ''}
+                          onChange={(e) => setSiteSettings({ ...siteSettings, ogImageUrl: e.target.value })}
+                          className="w-full p-2.5 border border-slate-300 rounded-xl text-slate-900 bg-slate-50 focus:bg-white"
+                          placeholder="https://images.unsplash.com/..."
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block font-bold text-slate-800 mb-1">Author / Organization Name</label>
+                        <input
+                          type="text"
+                          value={siteSettings.seoAuthor || ''}
+                          onChange={(e) => setSiteSettings({ ...siteSettings, seoAuthor: e.target.value })}
+                          className="w-full p-2.5 border border-slate-300 rounded-xl text-slate-900 bg-slate-50 focus:bg-white"
+                          placeholder="Angel Institute of Educational Research & Foundation"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 4. Top Bar Notice & Emergency Helpline */}
+                <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4">
+                  <div className="flex items-center gap-2 text-slate-900 font-extrabold pb-3 border-b border-slate-100">
+                    <Globe className="w-5 h-5 text-emerald-700" />
+                    <h4 className="text-sm uppercase tracking-wider text-slate-800">4. Announcement Bar & Emergency Notice</h4>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+                    <div>
+                      <label className="block font-bold text-slate-800 mb-1">Top Announcement Notice *</label>
+                      <input
+                        type="text"
+                        required
+                        value={siteSettings.announcementBar || ''}
+                        onChange={(e) => setSiteSettings({ ...siteSettings, announcementBar: e.target.value })}
                         className="w-full p-2.5 border border-slate-300 rounded-xl text-slate-900 bg-slate-50 focus:bg-white"
                       />
                     </div>
 
                     <div>
-                      <label className="block font-bold text-slate-800 mb-1">Emergency Seminar Notice</label>
+                      <label className="block font-bold text-slate-800 mb-1">Emergency Seminar / Event Notice</label>
                       <input
                         type="text"
-                        value={siteSettings.emergencyNotice}
+                        value={siteSettings.emergencyNotice || ''}
                         onChange={(e) => setSiteSettings({ ...siteSettings, emergencyNotice: e.target.value })}
                         className="w-full p-2.5 border border-slate-300 rounded-xl text-slate-900 bg-slate-50 focus:bg-white"
                       />
@@ -1664,11 +1910,11 @@ export default function AdminPanel({ isOpen, onClose, onDataChanged }: AdminPane
                   </div>
                 </div>
 
-                {/* 3. Hero Campus Photo & Theme Accent Palette */}
+                {/* 5. Hero Campus Photo & Theme Accent Palette */}
                 <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4">
                   <div className="flex items-center gap-2 text-slate-900 font-extrabold pb-3 border-b border-slate-100">
                     <Palette className="w-5 h-5 text-amber-600" />
-                    <h4 className="text-sm uppercase tracking-wider text-slate-800">3. Photos & Primary Theme Accent Palette</h4>
+                    <h4 className="text-sm uppercase tracking-wider text-slate-800">5. Campus Photo & Theme Accent Palette</h4>
                   </div>
 
                   <div className="space-y-4 text-xs">
@@ -1676,7 +1922,7 @@ export default function AdminPanel({ isOpen, onClose, onDataChanged }: AdminPane
                       <label className="block font-bold text-slate-800 mb-1">Hero Background Campus Photo URL</label>
                       <input
                         type="url"
-                        value={siteSettings.heroImageUrl}
+                        value={siteSettings.heroImageUrl || ''}
                         onChange={(e) => setSiteSettings({ ...siteSettings, heroImageUrl: e.target.value })}
                         className="w-full p-2.5 border border-slate-300 rounded-xl text-slate-900 bg-slate-50 focus:bg-white"
                         placeholder="https://images.unsplash.com/..."
@@ -1727,12 +1973,12 @@ export default function AdminPanel({ isOpen, onClose, onDataChanged }: AdminPane
                   </div>
                 </div>
 
-                {/* 4. WhatsApp Floating Student Support Widget */}
+                {/* 6. WhatsApp Floating Student Support Widget */}
                 <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
                     <div className="flex items-center gap-2 text-slate-900 font-extrabold">
                       <MessageCircle className="w-5 h-5 text-emerald-600" />
-                      <h4 className="text-sm uppercase tracking-wider text-slate-800">4. Floating WhatsApp Chat Support Widget</h4>
+                      <h4 className="text-sm uppercase tracking-wider text-slate-800">6. Floating WhatsApp Chat Support Widget</h4>
                     </div>
 
                     <label className="relative inline-flex items-center cursor-pointer">
@@ -1761,10 +2007,10 @@ export default function AdminPanel({ isOpen, onClose, onDataChanged }: AdminPane
                         required
                         value={siteSettings.whatsappNumber || ''}
                         onChange={(e) => setSiteSettings({ ...siteSettings, whatsappNumber: e.target.value })}
-                        placeholder="+919876543210"
+                        placeholder="+918116131986"
                         className="w-full p-2.5 border border-slate-300 rounded-xl font-bold text-slate-900 bg-slate-50 focus:bg-white"
                       />
-                      <p className="text-[10px] text-slate-400 mt-1">E.g., +91 98765 43210 or 919876543210</p>
+                      <p className="text-[10px] text-slate-400 mt-1">E.g., +91 81161 31986 or 918116131986</p>
                     </div>
 
                     <div>
@@ -1835,11 +2081,11 @@ export default function AdminPanel({ isOpen, onClose, onDataChanged }: AdminPane
                   </div>
                 </div>
 
-                {/* 5. Global Appearance Theme Mode (Light / Dark Mode) */}
+                {/* 7. Global Appearance Theme Mode (Light / Dark Mode) */}
                 <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4">
                   <div className="flex items-center gap-2 text-slate-900 font-extrabold pb-3 border-b border-slate-100">
                     <Palette className="w-5 h-5 text-indigo-600" />
-                    <h4 className="text-sm uppercase tracking-wider text-slate-800">5. Global Appearance Theme (Light / Dark Mode)</h4>
+                    <h4 className="text-sm uppercase tracking-wider text-slate-800">7. Global Appearance Theme (Light / Dark Mode)</h4>
                   </div>
 
                   <p className="text-xs text-slate-500">

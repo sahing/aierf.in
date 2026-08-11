@@ -5,12 +5,26 @@ export interface SiteSettings {
   heroSubtitle: string;
   announcementBar: string;
   helplinePhone: string;
+  secondaryPhone?: string;
   helplineEmail: string;
+  officeAddress?: string;
+  regionalBranchAddress?: string;
+  officeHours?: string;
   emergencyNotice: string;
   primaryAccentColor: 'blue' | 'emerald' | 'indigo' | 'amber' | 'rose' | 'slate';
   heroImageUrl: string;
   instituteName: string;
   instituteTagline: string;
+  facebookUrl?: string;
+  instagramUrl?: string;
+  youtubeUrl?: string;
+  linkedinUrl?: string;
+  seoTitle?: string;
+  seoDescription?: string;
+  seoKeywords?: string;
+  seoAuthor?: string;
+  ogImageUrl?: string;
+  canonicalUrl?: string;
   whatsappEnabled?: boolean;
   whatsappNumber?: string;
   whatsappDefaultMessage?: string;
@@ -48,15 +62,29 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   heroTitle: 'Empowering Higher Education & Student Credit Card Admissions',
   heroSubtitle: 'Angel Institute of Educational Research & Foundation (AIERF) provides direct college admission guidance, WBSCC loan support, and career counseling for Nursing, Medical, Engineering, Pharmacy, and Management streams.',
   announcementBar: '🎯 Admissions Open for 2026-27 Academic Session | West Bengal Student Credit Card & Loan Assistance Active',
-  helplinePhone: '+91 98765 43210 / +91 91234 56789',
-  helplineEmail: 'admissions@aierf.in',
+  helplinePhone: '+91 81161 31986 / +91 79801 44071',
+  secondaryPhone: '+91 79801 44071',
+  helplineEmail: 'info@aierf.in',
+  officeAddress: 'Rahana 2 No. More, Amdanga, North 24 Parganas, West Bengal, India - 743221',
+  regionalBranchAddress: 'Siliguri Branch Office, Hill Cart Road, Siliguri, West Bengal, India',
+  officeHours: 'Monday – Saturday: 10:00 AM – 6:00 PM (Sunday: By Appointment)',
   emergencyNotice: 'Free Career Counselling & College Shortlisting Seminars Available Every Saturday at Kolkata & Siliguri Offices.',
   primaryAccentColor: 'blue',
   heroImageUrl: 'https://images.unsplash.com/photo-1541829070764-84a7d30dd3f3?auto=format&fit=crop&w=1200&q=80',
   instituteName: 'Angel Institute (AIERF)',
   instituteTagline: 'Educational Research & Foundation',
+  facebookUrl: 'https://facebook.com/aierf.official',
+  instagramUrl: 'https://instagram.com/aierf_admissions',
+  youtubeUrl: 'https://youtube.com/@angelinstitute',
+  linkedinUrl: 'https://linkedin.com/company/angel-institute-aierf',
+  seoTitle: 'Angel Institute (AIERF) | Higher Education & Student Credit Card Admissions',
+  seoDescription: 'Angel Institute of Educational Research & Foundation (AIERF) provides direct college admission guidance, WBSCC loan support, and career counseling for Nursing, Medical, Engineering, Pharmacy, and Management streams.',
+  seoKeywords: 'Education Loan Assistance, Student Credit Card West Bengal, Scholarship Guidance, Career Counselling, Admission Consultancy, MBBS Admission, Nursing Admission, Engineering Admission, Educational NGO, Higher Education Guidance, WB Student Credit Card, Direct College Admissions',
+  seoAuthor: 'Angel Institute of Educational Research & Foundation',
+  ogImageUrl: 'https://images.unsplash.com/photo-1541829070764-84a7d30dd3f3?auto=format&fit=crop&w=1200&q=80',
+  canonicalUrl: 'https://aierf.in',
   whatsappEnabled: true,
-  whatsappNumber: '+919876543210',
+  whatsappNumber: '+918116131986',
   whatsappDefaultMessage: 'Hello Angel Institute! I need student admission counselling & course fee details.',
   whatsappSupportAgentName: 'AIERF Admission Helpline',
   whatsappSupportAgentRole: 'Senior Admission Counsellor',

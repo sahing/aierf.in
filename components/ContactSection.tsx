@@ -16,12 +16,25 @@ import {
   MailCheck
 } from 'lucide-react';
 
+import { SiteSettings, DEFAULT_SITE_SETTINGS } from '../lib/storage';
+
 interface ContactSectionProps {
   onQuerySubmitted?: () => void;
   prefilledCourse?: string;
+  siteSettings?: SiteSettings;
 }
 
-export default function ContactSection({ onQuerySubmitted, prefilledCourse = '' }: ContactSectionProps) {
+export default function ContactSection({ onQuerySubmitted, prefilledCourse = '', siteSettings }: ContactSectionProps) {
+  const currentSettings = siteSettings || DEFAULT_SITE_SETTINGS;
+
+  const primaryPhone = currentSettings.helplinePhone || '+91 81161 31986';
+  const secondaryPhone = currentSettings.secondaryPhone || '+91 79801 44071';
+  const officialEmail = currentSettings.helplineEmail || 'info@aierf.in';
+  const headAddress = currentSettings.officeAddress || 'Rahana 2 No. More, Amdanga, North 24 Parganas, West Bengal, India - 743221';
+  const branchAddress = currentSettings.regionalBranchAddress || 'Siliguri Branch Office, Hill Cart Road, Siliguri, West Bengal, India';
+  const hoursText = currentSettings.officeHours || 'Monday – Saturday: 10:00 AM – 6:00 PM (Sunday: By Appointment)';
+  const waNumber = (currentSettings.whatsappNumber || primaryPhone).replace(/[^0-9]/g, '');
+
   const [name, setName] = useState('');
   const [mobile, setMobile] = useState('');
   const [email, setEmail] = useState('');
@@ -233,12 +246,14 @@ export default function ContactSection({ onQuerySubmitted, prefilledCourse = '' 
               <div>
                 <h4 className="text-xs font-bold uppercase text-slate-500">Call Us Directly</h4>
                 <div className="mt-1 space-y-0.5">
-                  <a href="tel:+918116131986" className="block text-sm font-black text-slate-900 hover:text-blue-700">
-                    +91 81161 31986
+                  <a href={`tel:${primaryPhone.split('/')[0].trim().replace(/[^0-9+]/g, '')}`} className="block text-sm font-black text-slate-900 hover:text-blue-700">
+                    {primaryPhone}
                   </a>
-                  <a href="tel:+917980144071" className="block text-xs font-bold text-slate-700 hover:text-blue-700">
-                    +91 79801 44071
-                  </a>
+                  {secondaryPhone && (
+                    <a href={`tel:${secondaryPhone.replace(/[^0-9+]/g, '')}`} className="block text-xs font-bold text-slate-700 hover:text-blue-700">
+                      {secondaryPhone}
+                    </a>
+                  )}
                 </div>
               </div>
             </div>
@@ -252,7 +267,7 @@ export default function ContactSection({ onQuerySubmitted, prefilledCourse = '' 
                 <h4 className="text-xs font-bold uppercase text-slate-500">WhatsApp Support</h4>
                 <p className="text-xs font-bold text-slate-900 mt-0.5">Quick Counselling & Doc Checking</p>
                 <a
-                  href="https://wa.me/918116131986?text=Hello%20Angel%20Institute,%20I%20have%20an%20educational%20query."
+                  href={`https://wa.me/${waNumber}?text=Hello%20${encodeURIComponent(currentSettings.instituteName)},%20I%20have%20an%20educational%20query.`}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-block text-xs font-bold text-emerald-700 hover:underline mt-1"
@@ -269,8 +284,8 @@ export default function ContactSection({ onQuerySubmitted, prefilledCourse = '' 
               </div>
               <div>
                 <h4 className="text-xs font-bold uppercase text-slate-500">Official Email</h4>
-                <a href="mailto:info@aierf.in" className="text-sm font-black text-slate-900 hover:text-blue-700 mt-0.5 block">
-                  info@aierf.in
+                <a href={`mailto:${officialEmail}`} className="text-sm font-black text-slate-900 hover:text-blue-700 mt-0.5 block">
+                  {officialEmail}
                 </a>
               </div>
             </div>
@@ -281,10 +296,14 @@ export default function ContactSection({ onQuerySubmitted, prefilledCourse = '' 
                 <MapPin className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
                 <div>
                   <h4 className="text-xs font-bold uppercase text-amber-400">Head Office Address</h4>
-                  <p className="text-xs font-semibold text-white mt-1 leading-snug">
-                    Rahana 2 No. More, Amdanga, <br />
-                    North 24 Parganas, West Bengal, India
+                  <p className="text-xs font-semibold text-white mt-1 leading-relaxed">
+                    {headAddress}
                   </p>
+                  {branchAddress && (
+                    <p className="text-[11px] font-medium text-slate-300 mt-2 pt-2 border-t border-slate-800/80">
+                      <strong className="text-amber-300">Regional Branch:</strong> {branchAddress}
+                    </p>
+                  )}
                 </div>
               </div>
 
@@ -292,9 +311,8 @@ export default function ContactSection({ onQuerySubmitted, prefilledCourse = '' 
                 <Clock className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
                 <div>
                   <h4 className="text-xs font-bold uppercase text-emerald-400">Office Hours</h4>
-                  <p className="text-xs font-medium text-slate-300 mt-1">
-                    Monday – Saturday: 10:00 AM – 6:00 PM <br />
-                    Sunday: By Appointment
+                  <p className="text-xs font-medium text-slate-300 mt-1 leading-normal">
+                    {hoursText}
                   </p>
                 </div>
               </div>

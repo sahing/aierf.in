@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   Building2, 
   Heart, 
@@ -13,22 +13,41 @@ import {
   TrendingUp,
   GraduationCap
 } from 'lucide-react';
+import { getStoredSiteSettings, SiteSettings } from '../lib/storage';
 
-export default function AboutSection() {
+interface AboutSectionProps {
+  siteSettings?: SiteSettings;
+  sectionTitle?: string;
+  sectionSubtitle?: string;
+}
+
+export default function AboutSection({ siteSettings: propSettings, sectionTitle, sectionSubtitle }: AboutSectionProps) {
+  const [settings, setSettings] = useState<SiteSettings | undefined>(propSettings);
+
+  useEffect(() => {
+    if (!propSettings) {
+      setSettings(getStoredSiteSettings());
+    } else {
+      setSettings(propSettings);
+    }
+  }, [propSettings]);
+
+  const instituteName = settings?.instituteName || 'Career Lift Consultancy';
+
   const commitments = [
     { title: 'Educational Equality', desc: 'Ensuring every deserving student accesses quality higher education regardless of financial background.', icon: Heart },
     { title: 'Ethical Counselling', desc: 'Zero false promises. Transparent information on university recognition, fees, and career outcomes.', icon: ShieldCheck },
     { title: 'Transparent Services', desc: 'Clear documentation, official fee receipts, and direct university seat confirmation.', icon: FileCheck },
-    { title: 'Student Success', desc: 'Long-term support from initial application through graduation and career launch.', icon: TrendingUp },
-    { title: 'Continuous Support', desc: 'Dedicated counsellors standing by for parents and students at every stage.', icon: Users }
+    { title: 'Student & Career Success', desc: 'Long-term support from initial application through graduation and job placement launch.', icon: TrendingUp },
+    { title: 'Continuous Support', desc: 'Dedicated career consultants standing by for job seekers, parents, and students at every stage.', icon: Users }
   ];
 
   const strengths = [
-    { title: 'Experienced Counsellors', desc: 'Decade-plus professional educational guidance.' },
-    { title: 'Financial Guidance', desc: 'Education loan and scholarship experts.' },
-    { title: 'Documentation Experts', desc: 'Accurate paperwork and bonafide certification support.' },
-    { title: 'Career Planning', desc: 'Personalized long-term career roadmaps.' },
-    { title: 'Admission Experts', desc: 'End-to-end guidance throughout university enrollment.' }
+    { title: 'Experienced Consultants', desc: 'Professional guidance for higher education and job recruitment.' },
+    { title: 'Financial Guidance', desc: 'Education loan and West Bengal Student Credit Card experts.' },
+    { title: 'Job Placement Network', desc: 'Direct connections with top healthcare, IT, and hospitality employers.' },
+    { title: 'Documentation Experts', desc: 'Accurate paperwork, resume building, and bonafide certification support.' },
+    { title: 'Personalized Career Roadmaps', desc: 'Tailored guidance to match your skills with market opportunities.' }
   ];
 
   return (
@@ -39,28 +58,28 @@ export default function AboutSection() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center mb-16">
           <div className="lg:col-span-6 space-y-4">
             <span className="text-xs font-bold uppercase tracking-wider text-blue-800 bg-blue-100 px-3 py-1 rounded-full border border-blue-200">
-              About Angel Institute
+              About {instituteName}
             </span>
             <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 leading-tight">
-              Why We Exist & Our Founding Vision
+              {sectionTitle || 'Why We Exist & Our Founding Vision'}
             </h2>
             
             <div className="bg-amber-50 border-l-4 border-amber-500 p-4 rounded-r-xl text-slate-800 text-xs sm:text-sm leading-relaxed font-medium">
-              &quot;Many talented students discontinue higher education due to lack of proper guidance, financial awareness, and documentation support.&quot;
+              {sectionSubtitle || '"Many talented job seekers and students miss out on great opportunities due to lack of proper guidance, financial awareness, and verified placement connections."'}
             </div>
 
             <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-              <strong>Angel Institute of Education & Research Foundation (AIERF)</strong> was established in 2012 as a Government Registered Welfare Organization to remove these systemic barriers. We provide trusted, end-to-end educational support under one unified roof.
+              <strong>{instituteName}</strong> was established as a Government Registered Consultancy to remove these systemic barriers. We provide trusted, end-to-end educational counselling, scholarship guidance, and direct recruitment placement under one unified portal.
             </p>
 
             <div className="grid grid-cols-2 gap-3 pt-2">
               <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200">
-                <p className="text-2xl font-black text-blue-800">2012</p>
-                <p className="text-xs text-slate-600 font-semibold mt-0.5">Year Established</p>
+                <p className="text-2xl font-black text-blue-800">Govt Regd</p>
+                <p className="text-xs text-slate-600 font-semibold mt-0.5">Verified Consultancy</p>
               </div>
               <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200">
-                <p className="text-2xl font-black text-emerald-800">Govt Regd</p>
-                <p className="text-xs text-slate-600 font-semibold mt-0.5">Welfare Foundation</p>
+                <p className="text-2xl font-black text-emerald-800">100% Free</p>
+                <p className="text-xs text-slate-600 font-semibold mt-0.5">Initial Guidance</p>
               </div>
             </div>
           </div>
@@ -93,7 +112,7 @@ export default function AboutSection() {
               Our Unwavering Commitment
             </h3>
             <p className="text-xs sm:text-sm text-slate-600 mt-1">
-              Guiding principles that define how we serve every student and parent.
+              Guiding principles that define how we serve every job candidate, student, and parent.
             </p>
           </div>
 

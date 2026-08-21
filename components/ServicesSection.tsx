@@ -17,9 +17,17 @@ import {
 
 interface ServicesSectionProps {
   onOpenCounselingModal: (serviceType?: string) => void;
+  sectionTitle?: string;
+  sectionSubtitle?: string;
+  sectionBg?: string;
 }
 
-export default function ServicesSection({ onOpenCounselingModal }: ServicesSectionProps) {
+export default function ServicesSection({
+  onOpenCounselingModal,
+  sectionTitle,
+  sectionSubtitle,
+  sectionBg = 'slate',
+}: ServicesSectionProps) {
   const loanFeatures = [
     'Nationalized Banks (SBI, PNB, Bank of Baroda, Canara)',
     'Private Banks & Specialized Education Financing',
@@ -48,10 +56,10 @@ export default function ServicesSection({ onOpenCounselingModal }: ServicesSecti
             Complete Educational Support
           </span>
           <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-2">
-            Everything Under One Roof for Higher Education
+            {sectionTitle || 'Everything Under One Roof for Higher Education'}
           </h2>
           <p className="text-xs sm:text-sm text-slate-600 mt-2 leading-relaxed">
-            Instead of visiting multiple offices, students receive end-to-end guidance under one trusted roof — simplifying career planning, university admission, scholarships, education loans, and visa documentation.
+            {sectionSubtitle || 'Instead of visiting multiple offices, students receive end-to-end guidance under one trusted roof — simplifying career planning, university admission, scholarships, education loans, and visa documentation.'}
           </p>
         </div>
 

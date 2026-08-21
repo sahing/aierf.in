@@ -21,9 +21,10 @@ export default function WhatsAppWidget({ siteSettings, onOpenCounselingModal }: 
 
   const rawPhone = siteSettings.whatsappNumber || '+919876543210';
   const cleanPhone = rawPhone.replace(/[^0-9]/g, '');
-  const agentName = siteSettings.whatsappSupportAgentName || 'AIERF Admission Desk';
-  const agentRole = siteSettings.whatsappSupportAgentRole || 'Senior Student Counsellor';
-  const defaultMsg = siteSettings.whatsappDefaultMessage || 'Hello Angel Institute! I need student admission counselling & course fee details.';
+  const instituteName = siteSettings.instituteName || 'Career Lift Consultancy';
+  const agentName = siteSettings.whatsappSupportAgentName || `${instituteName} Desk`;
+  const agentRole = siteSettings.whatsappSupportAgentRole || 'Senior Career Counsellor';
+  const defaultMsg = siteSettings.whatsappDefaultMessage || `Hello ${instituteName}! I need career counselling & course fee details.`;
 
   const handleSendMessage = (overrideText?: string) => {
     const textToSend = overrideText || customMsg || defaultMsg;
@@ -35,7 +36,7 @@ export default function WhatsAppWidget({ siteSettings, onOpenCounselingModal }: 
   const quickTopics = [
     { title: '🎓 Admission 2026-27 Inquiry', text: 'Hello, I want details regarding college admission eligibility and direct seat booking.' },
     { title: '💳 Student Credit Card Loan', text: 'Hi! I need assistance applying for the West Bengal Student Credit Card scheme.' },
-    { title: '🏥 Nursing & GNM Courses', text: 'Hello, please send me total package fees and college options for B.Sc Nursing / GNM.' },
+    { title: '💼 Urgent Job Placement Inquiry', text: 'Hello, I want details regarding active job openings and recruitment drives.' },
     { title: '📍 Book Office Consultation', text: 'Hi, I want to schedule a face-to-face counselling visit at your Kolkata/Siliguri office.' },
   ];
 
@@ -95,7 +96,7 @@ export default function WhatsAppWidget({ siteSettings, onOpenCounselingModal }: 
                   <span>Just Now</span>
                 </div>
                 <p className="text-xs text-slate-700 leading-relaxed font-medium">
-                  👋 Namaste! Welcome to <strong>Angel Institute (AIERF)</strong>. How can our student counsellor assist you with college admissions, course fees, or Student Credit Card loans today?
+                  👋 Namaste! Welcome to <strong>{instituteName}</strong>. How can our student counsellor assist you with job placements, college admissions, course fees, or Student Credit Card loans today?
                 </p>
                 <div className="flex items-center justify-end text-[10px] text-emerald-600 font-bold gap-0.5">
                   <span>Delivered</span>

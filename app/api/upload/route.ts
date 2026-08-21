@@ -18,7 +18,7 @@ if (
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json();
+    const body = await req.json().catch(() => ({}));
     const { file, folder = "angel_institute_media" } = body;
 
     if (!file) {

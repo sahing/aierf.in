@@ -4,7 +4,12 @@ import React from 'react';
 import { PROCESS_STEPS } from '../lib/data';
 import { UserCheck, BookOpenCheck, BadgePercent, GraduationCap, ArrowRight } from 'lucide-react';
 
-export default function ProcessSteps() {
+interface ProcessStepsProps {
+  sectionTitle?: string;
+  sectionSubtitle?: string;
+}
+
+export default function ProcessSteps({ sectionTitle, sectionSubtitle }: ProcessStepsProps) {
   const iconMap: Record<string, React.ReactNode> = {
     UserCheck: <UserCheck className="w-6 h-6" />,
     BookOpenCheck: <BookOpenCheck className="w-6 h-6" />,
@@ -21,10 +26,10 @@ export default function ProcessSteps() {
             Our Process
           </span>
           <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-2">
-            Four Simple Steps to Academic Success
+            {sectionTitle || 'Four Simple Steps to Academic Success'}
           </h2>
           <p className="text-xs sm:text-sm text-slate-600 mt-1">
-            We guide you smoothly from career discovery to final university enrollment and financial funding.
+            {sectionSubtitle || 'We guide you smoothly from career discovery to final university enrollment and financial funding.'}
           </p>
         </div>
 

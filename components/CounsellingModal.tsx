@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { StudentQuery } from '../lib/data';
-import { submitStudentQuery } from '../lib/storage';
+import { submitStudentQuery, getStoredSiteSettings, SiteSettings } from '../lib/storage';
 import { X, Sparkles, Send, CheckCircle2, Phone, MailCheck } from 'lucide-react';
 
 interface CounsellingModalProps {
@@ -11,6 +11,7 @@ interface CounsellingModalProps {
   prefilledCourse?: string;
   prefilledService?: string;
   onQuerySubmitted?: () => void;
+  siteSettings?: SiteSettings;
 }
 
 export default function CounsellingModal({
@@ -19,6 +20,7 @@ export default function CounsellingModal({
   prefilledCourse = '',
   prefilledService = 'Counselling',
   onQuerySubmitted,
+  siteSettings: propSettings,
 }: CounsellingModalProps) {
   const [name, setName] = useState('');
   const [mobile, setMobile] = useState('');
@@ -29,6 +31,15 @@ export default function CounsellingModal({
   const [message, setMessage] = useState('');
 
   const [submitted, setSubmitted] = useState(false);
+  const [settings, setSettings] = useState<SiteSettings | undefined>(propSettings);
+
+  useEffect(() => {
+    if (!propSettings) {
+      setSettings(getStoredSiteSettings());
+    } else {
+      setSettings(propSettings);
+    }
+  }, [propSettings]);
 
   useEffect(() => {
     queueMicrotask(() => {
@@ -38,6 +49,8 @@ export default function CounsellingModal({
   }, [prefilledCourse, prefilledService]);
 
   if (!isOpen) return null;
+
+  const instituteName = settings?.instituteName || 'Career Lift Consultancy';
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -88,14 +101,14 @@ export default function CounsellingModal({
 
           <div className="inline-flex items-center gap-1.5 bg-amber-400/20 text-amber-300 border border-amber-400/30 px-2.5 py-0.5 rounded-full text-[11px] font-bold mb-2">
             <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-            <span>Free 1-on-1 Student Counselling</span>
+            <span>Free 1-on-1 Guidance</span>
           </div>
 
           <h3 className="text-xl font-extrabold text-white">
-            Apply for Educational Guidance
+            Apply for Counselling & Placement Guidance
           </h3>
           <p className="text-xs text-slate-300 mt-0.5">
-            Angel Institute of Education & Research Foundation
+            {instituteName}
           </p>
         </div>
 
@@ -169,10 +182,10 @@ export default function CounsellingModal({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-bold text-slate-800 mb-1">Course Interested</label>
+                  <label className="block font-bold text-slate-800 mb-1">Course / Job Category Interested</label>
                   <input
                     type="text"
-                    placeholder="e.g. B.Sc Nursing, MBBS, MBA"
+                    placeholder="e.g. B.Sc Nursing, Healthcare Job, B.Tech"
                     value={course}
                     onChange={(e) => setCourse(e.target.value)}
                     className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-700"
@@ -183,7 +196,7 @@ export default function CounsellingModal({
                   <label className="block font-bold text-slate-800 mb-1">Current Qualification</label>
                   <input
                     type="text"
-                    placeholder="e.g. 10+2 Science (78%)"
+                    placeholder="e.g. 10+2 Science (78%) or Graduate"
                     value={qualification}
                     onChange={(e) => setQualification(e.target.value)}
                     className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-700"
@@ -195,7 +208,7 @@ export default function CounsellingModal({
                 <label className="block font-bold text-slate-800 mb-1">Message (Optional)</label>
                 <textarea
                   rows={2}
-                  placeholder="Any specific question regarding fees, loans or scholarships..."
+                  placeholder="Any specific question regarding job openings, fees, loans or scholarships..."
                   value={message}
                   onChange={(e) => setMessage(e.target.value)}
                   className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-700"

@@ -6,12 +6,15 @@ export interface AdminSession {
     name: string;
     email: string;
     authenticatedAt: string;
+    mustChangePassword?: boolean;
   };
 }
 
 const AUTH_KEYS = {
-  SESSION: 'aierf_admin_session_v1',
-  CUSTOM_PASSWORD: 'aierf_custom_admin_password_v1',
+  SESSION: 'clc_admin_session_v1',
+  CUSTOM_USERNAME: 'clc_custom_admin_username_v1',
+  CUSTOM_PASSWORD: 'clc_custom_admin_password_v1',
+  PASSWORD_CHANGED: 'clc_admin_password_changed_v1',
 };
 
 export const getAdminSession = (): AdminSession | null => {
@@ -44,6 +47,24 @@ export const clearAdminSession = (): void => {
   }
 };
 
+export const getCustomAdminUsername = (): string | null => {
+  if (typeof window === 'undefined') return null;
+  try {
+    return localStorage.getItem(AUTH_KEYS.CUSTOM_USERNAME);
+  } catch (e) {
+    return null;
+  }
+};
+
+export const setCustomAdminUsername = (newUsername: string): void => {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.setItem(AUTH_KEYS.CUSTOM_USERNAME, newUsername);
+  } catch (e) {
+    console.error('Failed to save custom admin username', e);
+  }
+};
+
 export const getCustomAdminPassword = (): string | null => {
   if (typeof window === 'undefined') return null;
   try {
@@ -57,7 +78,17 @@ export const setCustomAdminPassword = (newPassword: string): void => {
   if (typeof window === 'undefined') return;
   try {
     localStorage.setItem(AUTH_KEYS.CUSTOM_PASSWORD, newPassword);
+    localStorage.setItem(AUTH_KEYS.PASSWORD_CHANGED, 'true');
   } catch (e) {
     console.error('Failed to save custom admin password', e);
+  }
+};
+
+export const isPasswordChanged = (): boolean => {
+  if (typeof window === 'undefined') return false;
+  try {
+    return localStorage.getItem(AUTH_KEYS.PASSWORD_CHANGED) === 'true';
+  } catch (e) {
+    return false;
   }
 };

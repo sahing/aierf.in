@@ -29,10 +29,10 @@ export default function HeroBanner({
   onOpenGallery,
   siteSettings,
 }: HeroBannerProps) {
-  const heroTitle = siteSettings?.heroTitle || 'Empowering Higher Education & Student Credit Card Admissions';
-  const heroSubtitle = siteSettings?.heroSubtitle || 'Angel Institute provides direct college admission guidance, WBSCC loan support, and career counseling for Nursing, Medical, Engineering, Pharmacy, and Management streams.';
-  const helplinePhone = siteSettings?.helplinePhone || '+91 81161 31986';
-  const heroImage = siteSettings?.heroImageUrl || 'https://images.unsplash.com/photo-1541829070764-84a7d30dd3f3?auto=format&fit=crop&w=1200&q=80';
+  const heroTitle = siteSettings?.heroTitle || 'Lifting Careers, Empowering Your Future';
+  const heroSubtitle = siteSettings?.heroSubtitle || 'Career Lift Consultancy provides direct college admission guidance, WBSCC loan support, and recruitment placement services for Job Seekers and Students.';
+  const helplinePhone = siteSettings?.helplinePhone || '+91 77974 30255';
+  const heroImage = siteSettings?.heroImageUrl || '/logo.jpeg';
   const accent = siteSettings?.primaryAccentColor || 'blue';
 
   const accentStyles = {
@@ -66,7 +66,7 @@ export default function HeroBanner({
             {/* Top Pill Tag */}
             <div className="inline-flex items-center gap-2 bg-gradient-to-r from-amber-500/20 to-amber-400/10 border border-amber-500/30 px-3.5 py-1.5 rounded-full text-amber-300 text-xs font-semibold">
               <Award className="w-4 h-4 text-amber-400" />
-              <span>Empowering Students Since 2012 • 13+ Years of Excellence</span>
+              <span>Career Lift Consultancy • Recruitment & Educational Guidance</span>
             </div>
 
             {/* Main Headline */}
@@ -77,16 +77,16 @@ export default function HeroBanner({
             {/* Pillar Badges */}
             <div className="flex flex-wrap items-center justify-center lg:justify-start gap-2 pt-1 text-xs font-semibold text-blue-200">
               <span className="bg-blue-900/60 border border-blue-700/50 px-3 py-1 rounded-lg flex items-center gap-1.5">
-                <Landmark className="w-3.5 h-3.5 text-amber-400" /> Education Loans
+                <Sparkles className="w-3.5 h-3.5 text-amber-400" /> Job Placement
               </span>
               <span className="bg-blue-900/60 border border-blue-700/50 px-3 py-1 rounded-lg flex items-center gap-1.5">
-                <Award className="w-3.5 h-3.5 text-emerald-400" /> Scholarships
+                <Landmark className="w-3.5 h-3.5 text-emerald-400" /> WB Student Credit Card
               </span>
               <span className="bg-blue-900/60 border border-blue-700/50 px-3 py-1 rounded-lg flex items-center gap-1.5">
-                <GraduationCap className="w-3.5 h-3.5 text-cyan-400" /> Admissions
+                <GraduationCap className="w-3.5 h-3.5 text-cyan-400" /> College Admissions
               </span>
               <span className="bg-blue-900/60 border border-blue-700/50 px-3 py-1 rounded-lg flex items-center gap-1.5">
-                <BookOpen className="w-3.5 h-3.5 text-purple-400" /> Career Guidance
+                <BookOpen className="w-3.5 h-3.5 text-purple-400" /> Career Counselling
               </span>
             </div>
 
@@ -102,23 +102,16 @@ export default function HeroBanner({
                 className="bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-400 hover:to-amber-300 text-slate-950 text-sm font-bold px-6 py-3.5 rounded-xl shadow-lg shadow-amber-500/20 hover:shadow-amber-500/30 transition-all flex items-center gap-2"
               >
                 <Sparkles className="w-4 h-4 text-slate-950" />
-                <span>Apply for Counselling</span>
+                <span>Apply for Jobs / Counselling</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
 
               <button
-                onClick={onOpenGallery}
+                onClick={onExploreCourses}
                 className="bg-blue-900/80 hover:bg-blue-800/90 text-blue-100 border border-blue-600/60 text-sm font-semibold px-5 py-3.5 rounded-xl transition-all flex items-center gap-2"
               >
-                <ImageIcon className="w-4 h-4 text-amber-300" />
-                <span>Campus & Media Gallery</span>
-              </button>
-
-              <button
-                onClick={onExploreCourses}
-                className="bg-slate-800/80 hover:bg-slate-700 text-slate-200 border border-slate-700 text-sm font-semibold px-5 py-3.5 rounded-xl transition-all"
-              >
-                Explore Courses
+                <GraduationCap className="w-4 h-4 text-amber-300" />
+                <span>Explore Courses & Jobs</span>
               </button>
             </div>
 
@@ -126,19 +119,19 @@ export default function HeroBanner({
             <div className="pt-4 grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-slate-300 border-t border-slate-800/80 max-w-xl mx-auto lg:mx-0">
               <div className="flex items-center gap-2 justify-center lg:justify-start">
                 <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                <span>Government Registered Organization</span>
+                <span>Urgent Hiring & Recruitment Drive</span>
               </div>
               <div className="flex items-center gap-2 justify-center lg:justify-start">
                 <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                <span>5000+ Successful Students Guided</span>
+                <span>Transparent Candidate Placement</span>
               </div>
               <div className="flex items-center gap-2 justify-center lg:justify-start">
                 <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                <span>WB Student Credit Card & Bank Loans</span>
+                <span>WB Student Credit Card & Loan Support</span>
               </div>
               <div className="flex items-center gap-2 justify-center lg:justify-start">
                 <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                <span>100+ Partner Universities & Colleges</span>
+                <span>Top Hospital & MNC Employer Partners</span>
               </div>
             </div>
 
@@ -152,12 +145,12 @@ export default function HeroBanner({
                 <div>
                   <h3 className="text-lg font-bold text-white flex items-center gap-2">
                     <ShieldCheck className="w-5 h-5 text-amber-400" />
-                    Angel Institute Portal
+                    Career Lift Portal
                   </h3>
-                  <p className="text-xs text-slate-400">Complete Educational Guidance & Financial Support</p>
+                  <p className="text-xs text-slate-400">Recruitment Placement & Admissions</p>
                 </div>
                 <span className="bg-emerald-500/20 text-emerald-300 text-[10px] font-bold px-2.5 py-1 rounded-full border border-emerald-500/30">
-                  ACTIVE 2026
+                  ACTIVE HIRING 2026
                 </span>
               </div>
 
@@ -165,21 +158,21 @@ export default function HeroBanner({
               <div className="space-y-3">
                 <div className="p-3.5 bg-slate-900/60 rounded-xl border border-slate-700/50 flex items-start gap-3">
                   <div className="w-8 h-8 rounded-lg bg-amber-500/20 text-amber-400 flex items-center justify-center shrink-0 mt-0.5">
-                    <Landmark className="w-4 h-4" />
+                    <Sparkles className="w-4 h-4" />
                   </div>
                   <div>
-                    <h4 className="text-xs font-bold text-white">Education Loan & WB Student Credit Card</h4>
-                    <p className="text-[11px] text-slate-300 mt-0.5">Full paperwork, EMI guidance, and coordination with Nationalized & Private Banks.</p>
+                    <h4 className="text-xs font-bold text-white">Urgent Job Placements</h4>
+                    <p className="text-[11px] text-slate-300 mt-0.5">Healthcare/Nursing, BPO Customer Support, IT, Hospitality, and Accounts positions.</p>
                   </div>
                 </div>
 
                 <div className="p-3.5 bg-slate-900/60 rounded-xl border border-slate-700/50 flex items-start gap-3">
                   <div className="w-8 h-8 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0 mt-0.5">
-                    <Award className="w-4 h-4" />
+                    <Landmark className="w-4 h-4" />
                   </div>
                   <div>
-                    <h4 className="text-xs font-bold text-white">Scholarship Guidance</h4>
-                    <p className="text-[11px] text-slate-300 mt-0.5">Swami Vivekananda (SVMCM), Aikyashree, NSP, Minority, and Merit grant support.</p>
+                    <h4 className="text-xs font-bold text-white">WBSCC Education Loan Assistance</h4>
+                    <p className="text-[11px] text-slate-300 mt-0.5">Complete paper documentation and bank tracking for West Bengal Student Credit Card.</p>
                   </div>
                 </div>
 
@@ -188,8 +181,8 @@ export default function HeroBanner({
                     <GraduationCap className="w-4 h-4" />
                   </div>
                   <div>
-                    <h4 className="text-xs font-bold text-white">Admission Support</h4>
-                    <p className="text-[11px] text-slate-300 mt-0.5">Medical (MBBS), Nursing, B.Tech, MBA, Law, Pharmacy & Paramedical admissions.</p>
+                    <h4 className="text-xs font-bold text-white">Direct College Admissions</h4>
+                    <p className="text-[11px] text-slate-300 mt-0.5">Medical (MBBS), Nursing (B.Sc/GNM), B.Tech, MBA, Law & Paramedical streams.</p>
                   </div>
                 </div>
               </div>
@@ -198,14 +191,14 @@ export default function HeroBanner({
               <div className="bg-gradient-to-r from-amber-500/20 via-amber-400/10 to-transparent p-4 rounded-xl border border-amber-500/30 flex items-center justify-between gap-3">
                 <div>
                   <p className="text-[10px] uppercase font-bold text-amber-300 tracking-wider">Direct Helpline</p>
-                  <a href="tel:+918116131986" className="text-sm font-extrabold text-white hover:text-amber-300 transition-colors">
-                    +91 81161 31986
+                  <a href={`tel:${helplinePhone.replace(/[^0-9+]/g, '')}`} className="text-sm font-extrabold text-white hover:text-amber-300 transition-colors">
+                    {helplinePhone}
                   </a>
                 </div>
                 <a
-                  href="tel:+918116131986"
+                  href={`tel:${helplinePhone.replace(/[^0-9+]/g, '')}`}
                   className="bg-amber-400 hover:bg-amber-300 text-slate-950 p-2.5 rounded-lg shadow-xs transition-transform hover:scale-105"
-                  aria-label="Call Angel Institute"
+                  aria-label="Call Career Lift Consultancy"
                 >
                   <PhoneCall className="w-4 h-4" />
                 </a>

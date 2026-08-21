@@ -22,9 +22,11 @@ interface ContactSectionProps {
   onQuerySubmitted?: () => void;
   prefilledCourse?: string;
   siteSettings?: SiteSettings;
+  sectionTitle?: string;
+  sectionSubtitle?: string;
 }
 
-export default function ContactSection({ onQuerySubmitted, prefilledCourse = '', siteSettings }: ContactSectionProps) {
+export default function ContactSection({ onQuerySubmitted, prefilledCourse = '', siteSettings, sectionTitle, sectionSubtitle }: ContactSectionProps) {
   const currentSettings = siteSettings || DEFAULT_SITE_SETTINGS;
 
   const primaryPhone = currentSettings.helplinePhone || '+91 81161 31986';
@@ -87,10 +89,10 @@ export default function ContactSection({ onQuerySubmitted, prefilledCourse = '',
             Get In Touch
           </span>
           <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-2">
-            Send Us Your Educational Query
+            {sectionTitle || currentSettings.contactSectionTitle || 'Send Us Your Educational Query'}
           </h2>
           <p className="text-xs sm:text-sm text-slate-600 mt-1">
-            Fill in your details below and our senior counsellors will contact you within 24 hours.
+            {sectionSubtitle || currentSettings.contactSectionSubtitle || 'Fill in your details below and our senior counsellors will contact you within 24 hours.'}
           </p>
         </div>
 
@@ -105,7 +107,7 @@ export default function ContactSection({ onQuerySubmitted, prefilledCourse = '',
                 </div>
                 <h3 className="text-lg font-black text-slate-900">Query Received Successfully!</h3>
                 <p className="text-xs text-slate-600 max-w-md mx-auto leading-relaxed">
-                  Thank you! Your application has been logged into our Angel Institute management portal. Our counsellor will call you back shortly on your mobile.
+                  Thank you! Your application has been logged into our {currentSettings.instituteName || 'Career Lift Consultancy'} management portal. Our counsellor will call you back shortly on your mobile.
                 </p>
                 <div className="inline-flex items-center justify-center gap-1.5 bg-blue-100/80 text-blue-900 border border-blue-200 px-3.5 py-1.5 rounded-full text-xs font-bold my-1">
                   <MailCheck className="w-4 h-4 text-blue-700" />

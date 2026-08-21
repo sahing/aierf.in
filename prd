@@ -1,0 +1,95 @@
+Yes. For the **MVP**, I would remove all WhatsApp API, SMS/Twilio, Facebook API, and other third-party communication integrations.
+
+The original PRD already separates WhatsApp integration into **Phase 4**, so the MVP can be much leaner. 
+
+### Recommended CLC MVP
+
+**1. Candidate**
+
+* Registration/login
+* Candidate profile
+* Education details
+* Resume/document upload
+* Browse jobs
+* Urgent Jobs section
+* Job details
+* Apply Now
+* Application history
+* In-app application/status notifications
+
+**2. Admin**
+
+* Admin login
+* Dashboard
+* Candidate management
+* Add/edit/delete jobs
+* Mark job as **Urgent**
+* View applications
+* Download candidate resumes
+* Change application status
+* Manage job categories
+* Manage basic website content
+
+**3. Public Website**
+
+* Home page
+* Urgent Jobs
+* All Jobs
+* Job details
+* Search/filter jobs
+* Candidate registration/login
+* Apply button
+
+**4. Communication — MVP**
+Instead of WhatsApp API:
+
+* **In-app notifications**
+* **Email notifications** if SMTP is available
+* Admin can see candidate contact details where permitted
+* **Click-to-WhatsApp** button using a normal `wa.me` link — no WhatsApp Business API
+* Admin can manually contact candidates/employers
+
+So, for example:
+
+> **Contact Candidate → WhatsApp**
+
+opens WhatsApp with a pre-filled message, but your platform does **not** send the message through an API.
+
+### Remove from MVP
+
+❌ WhatsApp Business API
+❌ WATI
+❌ Twilio/SMS
+❌ Facebook API/automatic Facebook publishing
+❌ Employer portal
+❌ Institute portal
+❌ Dynamic fee builder
+❌ Course application system
+❌ Payment gateway
+❌ AI resume parsing
+
+Those can come later.
+
+### MVP development structure
+
+**Phase 1 — Core MVP**
+
+`Candidate → Jobs → Apply → Admin → Application Management`
+
+This gives Career Lift an immediately usable replacement for the current Facebook/WhatsApp-based job-posting workflow without waiting for API approvals or integrations.
+
+I'd target **3–4 weeks rather than the original 6-week Phase 1**, assuming a small, focused implementation.
+
+**Suggested stack:**
+
+* Next.js
+* Node.js/Express
+* PostgreSQL
+* Cloud storage for resumes
+* Email SMTP
+* PWA/mobile-first UI
+* Simple RBAC
+
+The original PRD's mobile-first requirement and candidate/job-feed concept can remain unchanged. 
+
+If the objective is **the cheapest possible MVP**, I'd actually make it even simpler: **Admin + Candidate + Jobs + Applications + Click-to-WhatsApp**, with Employer and Institute accounts postponed to V2.

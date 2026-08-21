@@ -15,7 +15,7 @@ import {
   Layers,
   ArrowRight
 } from 'lucide-react';
-import { saveAdminSession, getCustomAdminPassword, setCustomAdminPassword } from '../lib/authStorage';
+import { saveAdminSession, getCustomAdminUsername, getCustomAdminPassword, isPasswordChanged } from '../lib/authStorage';
 
 interface AdminLoginFormProps {
   onSuccess: () => void;
@@ -38,7 +38,7 @@ export default function AdminLoginForm({ onSuccess, onCancel }: AdminLoginFormPr
   const [successMessage, setSuccessMessage] = useState('');
 
   const handleQuickDemoFill = () => {
-    setUsername('admin');
+    setUsername(getCustomAdminUsername() || 'admin');
     setPassword(getCustomAdminPassword() || 'angel@admin2026');
     setRole('Administrator');
     setErrorMessage('');
@@ -57,16 +57,15 @@ export default function AdminLoginForm({ onSuccess, onCancel }: AdminLoginFormPr
         return;
       }
 
-      // Save custom password and log the newly registered counsellor / admin in directly
-      setCustomAdminPassword(password);
       saveAdminSession({
-        token: `angel_staff_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+        token: `clc_staff_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
         user: {
           username: username.trim().toLowerCase(),
           role,
           name: fullName,
           email,
           authenticatedAt: new Date().toISOString(),
+          mustChangePassword: false,
         },
       });
 
@@ -78,14 +77,18 @@ export default function AdminLoginForm({ onSuccess, onCancel }: AdminLoginFormPr
     }
 
     try {
+      const customUsername = getCustomAdminUsername();
       const customPassword = getCustomAdminPassword();
+      const passwordChanged = isPasswordChanged();
       const res = await fetch('/api/admin/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           username,
           password,
+          customAdminUsername: customUsername,
           customAdminPassword: customPassword,
+          passwordChanged,
           role,
         }),
       });
@@ -98,6 +101,7 @@ export default function AdminLoginForm({ onSuccess, onCancel }: AdminLoginFormPr
           user: {
             ...data.user,
             role,
+            mustChangePassword: data.mustChangePassword || data.user?.mustChangePassword || false,
           },
         });
         onSuccess();
@@ -118,7 +122,7 @@ export default function AdminLoginForm({ onSuccess, onCancel }: AdminLoginFormPr
           <ShieldCheck className="w-6 h-6 text-slate-300" />
         </div>
         <h2 className="text-xl font-extrabold tracking-tight text-white">
-          {mode === 'login' ? 'Angel Institute Login' : 'Register Staff Account'}
+          {mode === 'login' ? 'Admin Portal Login' : 'Register Staff Account'}
         </h2>
         <p className="text-xs text-slate-400">
           Management Portal for Student Inquiries, Leads & Course Listing

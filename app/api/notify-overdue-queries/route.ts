@@ -11,6 +11,8 @@ export async function POST(req: NextRequest) {
     const now = Date.now();
     const OVERDUE_THRESHOLD_MS = 48 * 60 * 60 * 1000; // 48 Hours in milliseconds
 
+    const instituteName = process.env.NEXT_PUBLIC_INSTITUTE_NAME || 'Career Lift Consultancy';
+
     // Identify queries that are in 'New' status and created > 48 hours ago
     const overdueQueries = inputQueries.filter((q) => {
       if (forceQueryId && q.id === forceQueryId) return true;
@@ -23,14 +25,14 @@ export async function POST(req: NextRequest) {
     if (overdueQueries.length === 0) {
       return NextResponse.json({
         status: 'success',
-        message: 'No pending student queries older than 48 hours found.',
+        message: 'No pending queries older than 48 hours found.',
         processedCount: 0,
         updatedQueries: inputQueries,
       });
     }
 
-    const adminEmail = process.env.ADMIN_NOTIFICATION_EMAIL || process.env.HELPLINE_EMAIL || 'admissions@aierf.in';
-    const secondaryEmail = 'admin@aierf.in';
+    const adminEmail = process.env.ADMIN_NOTIFICATION_EMAIL || process.env.HELPLINE_EMAIL || 'admissions@careerlift.in';
+    const secondaryEmail = 'admin@careerlift.in';
 
     const smtpHost = process.env.SMTP_HOST;
     const smtpPort = parseInt(process.env.SMTP_PORT || '587', 10);
@@ -80,7 +82,7 @@ export async function POST(req: NextRequest) {
               .meta-item { margin-bottom: 8px; }
               .meta-label { font-size: 11px; font-weight: 800; color: #64748b; text-transform: uppercase; letter-spacing: 0.05em; }
               .meta-value { font-size: 14px; font-weight: 700; color: #0f172a; margin-top: 2px; }
-              .cta-btn { display: inline-block; background: #dc2626; color: #ffffff !important; font-weight: 800; font-size: 14px; padding: 14px 28px; border-radius: 12px; text-decoration: none; text-align: center; shadow: 0 4px 6px -1px rgba(220, 38, 38, 0.3); }
+              .cta-btn { display: inline-block; background: #dc2626; color: #ffffff !important; font-weight: 800; font-size: 14px; padding: 14px 28px; border-radius: 12px; text-decoration: none; text-align: center; }
               .footer { background: #f8fafc; padding: 20px 32px; border-top: 1px solid #e2e8f0; font-size: 11px; color: #64748b; text-align: center; }
             </style>
           </head>
@@ -88,20 +90,20 @@ export async function POST(req: NextRequest) {
             <div class="container">
               <div class="header">
                 <div class="badge">⏰ URGENT OVERDUE REMINDER (>${hoursOverdue} HOURS)</div>
-                <h1 class="title">Student Query Awaiting Counselor Action</h1>
-                <p class="subtitle">Angel Institute of Educational Research & Foundation (AIERF)</p>
+                <h1 class="title">Inquiry Awaiting Counselor Action</h1>
+                <p class="subtitle">${instituteName}</p>
               </div>
 
               <div class="content">
                 <div class="alert-banner">
                   <p class="alert-text">
-                    ⚠️ Attention Counselor / Admin: The following inquiry has been sitting in "New" status for over <strong>${hoursOverdue} hours</strong> without counselor contact. Please reach out to the student immediately.
+                    ⚠️ Attention Counselor / Admin: The following inquiry has been sitting in "New" status for over <strong>${hoursOverdue} hours</strong> without counselor contact. Please reach out to the candidate immediately.
                   </p>
                 </div>
 
                 <div class="meta-grid">
                   <div class="meta-item">
-                    <div class="meta-label">Student Name</div>
+                    <div class="meta-label">Candidate Name</div>
                     <div class="meta-value">${query.name}</div>
                   </div>
                   <div class="meta-item">
@@ -113,7 +115,7 @@ export async function POST(req: NextRequest) {
                     <div class="meta-value" style="color: #dc2626;">${query.serviceNeeded}</div>
                   </div>
                   <div class="meta-item">
-                    <div class="meta-label">Course Interested</div>
+                    <div class="meta-label">Course / Job Interested</div>
                     <div class="meta-value">${query.courseInterested}</div>
                   </div>
                   <div class="meta-item">
@@ -127,7 +129,7 @@ export async function POST(req: NextRequest) {
                 </div>
 
                 <div style="text-align: center; margin-top: 28px;">
-                  <a href="${process.env.NEXT_PUBLIC_APP_URL || 'https://aierf.in'}/admin" class="cta-btn">
+                  <a href="${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}" class="cta-btn">
                     📞 Open Admin Panel & Contact Lead Now
                   </a>
                 </div>
@@ -135,7 +137,7 @@ export async function POST(req: NextRequest) {
 
               <div class="footer">
                 Query ID: <strong>${query.id}</strong> • Automated 48-Hour Reminder System<br>
-                © ${new Date().getFullYear()} Angel Institute of Educational Research & Foundation
+                © ${new Date().getFullYear()} ${instituteName}
               </div>
             </div>
           </body>
@@ -149,9 +151,9 @@ export async function POST(req: NextRequest) {
         // Send email to admin
         try {
           await transporter.sendMail({
-            from: `"${process.env.SMTP_FROM_NAME || 'AIERF Admission Desk'}" <${process.env.SMTP_FROM_EMAIL || smtpUser}>`,
+            from: `"${process.env.SMTP_FROM_NAME || instituteName}" <${process.env.SMTP_FROM_EMAIL || smtpUser}>`,
             to: [adminEmail, secondaryEmail].join(', '),
-            subject: `[OVERDUE REMINDER >48H] Student Query: ${query.name} (${query.mobile}) - ${query.courseInterested}`,
+            subject: `[OVERDUE REMINDER >48H] Candidate Query: ${query.name} (${query.mobile}) - ${query.courseInterested}`,
             html: adminHtmlContent,
           });
           emailSentToAdmin = true;
@@ -159,7 +161,7 @@ export async function POST(req: NextRequest) {
           console.error(`Failed to send overdue email to admin for query ${query.id}:`, e);
         }
 
-        // Send courtesy email to student if email provided
+        // Send courtesy email to candidate if email provided
         if (query.email && query.email.includes('@')) {
           try {
             const studentHtmlContent = `
@@ -167,21 +169,21 @@ export async function POST(req: NextRequest) {
               <html>
                 <body style="font-family: sans-serif; padding: 20px; color: #0f172a;">
                   <div style="max-width: 550px; margin: 0 auto; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 24px;">
-                    <h2 style="color: #1e3a8a; margin-top: 0;">Angel Institute of Educational Research & Foundation</h2>
+                    <h2 style="color: #1e3a8a; margin-top: 0;">${instituteName}</h2>
                     <p>Dear <strong>${query.name}</strong>,</p>
                     <p>Thank you for reaching out to us regarding <strong>${query.courseInterested}</strong> (${query.serviceNeeded}).</p>
-                    <p>We apologize for the slight delay in our follow-up. Our senior admission counsellor has been assigned to your query and will contact you directly at <strong>${query.mobile}</strong> shortly.</p>
-                    <p>If you need urgent assistance, feel free to call our helpline directly at <strong>+91 98765 43210</strong> or reply on WhatsApp.</p>
+                    <p>We apologize for the slight delay in our follow-up. Our senior counsellor has been assigned to your query and will contact you directly at <strong>${query.mobile}</strong> shortly.</p>
+                    <p>If you need urgent assistance, feel free to call our helpline directly or reply on WhatsApp.</p>
                     <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 20px 0;">
-                    <p style="font-size: 11px; color: #64748b;">Angel Institute Admission Desk • Kolkata & Siliguri Offices</p>
+                    <p style="font-size: 11px; color: #64748b;">${instituteName} Helpline Desk</p>
                   </div>
                 </body>
               </html>
             `;
             await transporter.sendMail({
-              from: `"${process.env.SMTP_FROM_NAME || 'Angel Institute Admissions'}" <${process.env.SMTP_FROM_EMAIL || smtpUser}>`,
+              from: `"${process.env.SMTP_FROM_NAME || instituteName}" <${process.env.SMTP_FROM_EMAIL || smtpUser}>`,
               to: query.email,
-              subject: `Follow-up on your Admission Inquiry - Angel Institute (AIERF)`,
+              subject: `Follow-up on your Inquiry - ${instituteName}`,
               html: studentHtmlContent,
             });
             emailSentToStudent = true;
@@ -191,7 +193,7 @@ export async function POST(req: NextRequest) {
         }
       } else {
         // Dev / Simulated dispatch log
-        console.log(`[SIMULATED 48H OVERDUE EMAIL REMINDER] Query ID: ${query.id} | Student: ${query.name} (${query.mobile}) | Overdue by ${hoursOverdue} hrs.`);
+        console.log(`[SIMULATED 48H OVERDUE EMAIL REMINDER] Query ID: ${query.id} | Candidate: ${query.name} (${query.mobile}) | Overdue by ${hoursOverdue} hrs.`);
         emailSentToAdmin = true;
         if (query.email) emailSentToStudent = true;
       }

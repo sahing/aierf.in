@@ -1,10 +1,29 @@
 'use client';
 
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { TRUST_FACTORS } from '../lib/data';
 import { CheckCircle2, ShieldCheck, HeartHandshake } from 'lucide-react';
+import { getStoredSiteSettings, SiteSettings } from '../lib/storage';
 
-export default function WhyTrustUs() {
+interface WhyTrustUsProps {
+  siteSettings?: SiteSettings;
+  sectionTitle?: string;
+  sectionSubtitle?: string;
+}
+
+export default function WhyTrustUs({ siteSettings: propSettings, sectionTitle, sectionSubtitle }: WhyTrustUsProps) {
+  const [settings, setSettings] = useState<SiteSettings | undefined>(propSettings);
+
+  useEffect(() => {
+    if (!propSettings) {
+      setSettings(getStoredSiteSettings());
+    } else {
+      setSettings(propSettings);
+    }
+  }, [propSettings]);
+
+  const instituteName = settings?.instituteName || 'Career Lift Consultancy';
+
   return (
     <section className="bg-slate-900 text-white py-16 relative overflow-hidden">
       <div className="max-w-7xl mx-auto px-4 relative z-10">
@@ -19,20 +38,24 @@ export default function WhyTrustUs() {
             </div>
 
             <h2 className="text-3xl sm:text-4xl font-extrabold text-white tracking-tight leading-tight">
-              Why Students & Parents Trust <br />
-              <span className="text-amber-400">Angel Institute</span>
+              {sectionTitle || (
+                <>
+                  Why Candidates & Parents Trust <br />
+                  <span className="text-amber-400">{instituteName}</span>
+                </>
+              )}
             </h2>
 
             <p className="text-slate-300 text-xs sm:text-sm leading-relaxed">
-              We eliminate confusion and fake promises by offering government-registered, highly transparent, and ethical educational counselling services.
+              {sectionSubtitle || 'We eliminate confusion and fake promises by offering government-registered, highly transparent, and ethical educational counselling and recruitment placement services.'}
             </p>
 
             <div className="pt-2">
               <div className="p-4 bg-slate-800/80 rounded-xl border border-slate-700/80 flex items-center gap-3">
                 <HeartHandshake className="w-8 h-8 text-amber-400 shrink-0" />
                 <div className="text-left">
-                  <p className="text-xs font-bold text-white">100% Transparent Counselling</p>
-                  <p className="text-[11px] text-slate-300">No hidden fees, accurate university verification, and direct bank loan assistance.</p>
+                  <p className="text-xs font-bold text-white">100% Transparent Services</p>
+                  <p className="text-[11px] text-slate-300">No hidden fees, verified job placements, and direct bank loan guidance.</p>
                 </div>
               </div>
             </div>

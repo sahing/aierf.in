@@ -4,8 +4,9 @@ import { CourseModel } from '@/lib/models/Course';
 import { StudentQueryModel } from '@/lib/models/StudentQuery';
 import { SiteSettingsModel } from '@/lib/models/SiteSettings';
 import { StaffUserModel } from '@/lib/models/StaffUser';
+import { CategoryModel } from '@/lib/models/Category';
 import { INITIAL_COURSES, INITIAL_QUERIES } from '@/lib/data';
-import { DEFAULT_SITE_SETTINGS, DEFAULT_STAFF_USERS } from '@/lib/storage';
+import { DEFAULT_SITE_SETTINGS, DEFAULT_STAFF_USERS, DEFAULT_CATEGORIES } from '@/lib/storage';
 
 export async function GET() {
   try {
@@ -24,6 +25,7 @@ export async function GET() {
     let queries = await StudentQueryModel.find({}).lean();
     let siteSettings = await SiteSettingsModel.findOne({ settingId: 'default_site_config' }).lean();
     let staffUsers = await StaffUserModel.find({}).lean();
+    let categories = await CategoryModel.find({}).lean();
 
     // Auto-seed if database collections are empty
     if (courses.length === 0) {
@@ -49,6 +51,11 @@ export async function GET() {
       staffUsers = await StaffUserModel.find({}).lean();
     }
 
+    if (categories.length === 0) {
+      await CategoryModel.insertMany(DEFAULT_CATEGORIES);
+      categories = await CategoryModel.find({}).lean();
+    }
+
     return NextResponse.json({
       status: 'success',
       data: {
@@ -56,6 +63,7 @@ export async function GET() {
         queries,
         siteSettings,
         staffUsers,
+        categories,
       },
     });
   } catch (error: any) {
@@ -84,12 +92,12 @@ export async function POST(req: NextRequest) {
       });
     }
 
-
     if (action === 'check_health') {
       const coursesCount = await CourseModel.countDocuments();
       const queriesCount = await StudentQueryModel.countDocuments();
       const settingsCount = await SiteSettingsModel.countDocuments();
       const staffCount = await StaffUserModel.countDocuments();
+      const catCount = await CategoryModel.countDocuments();
 
       return NextResponse.json({
         status: 'success',
@@ -100,18 +108,20 @@ export async function POST(req: NextRequest) {
           queries: queriesCount,
           siteSettings: settingsCount > 0,
           staffUsers: staffCount,
+          categories: catCount,
         },
         message: 'MongoDB is connected and operational.',
       });
     }
 
     if (action === 'migrate_all' && payload) {
-      const { courses, queries, siteSettings, staffUsers } = payload;
+      const { courses, queries, siteSettings, staffUsers, categories } = payload;
 
       let migratedCourses = 0;
       let migratedQueries = 0;
       let migratedSettings = false;
       let migratedStaff = 0;
+      let migratedCategories = 0;
 
       if (Array.isArray(courses) && courses.length > 0) {
         await CourseModel.deleteMany({});
@@ -140,6 +150,12 @@ export async function POST(req: NextRequest) {
         migratedStaff = staffUsers.length;
       }
 
+      if (Array.isArray(categories) && categories.length > 0) {
+        await CategoryModel.deleteMany({});
+        await CategoryModel.insertMany(categories);
+        migratedCategories = categories.length;
+      }
+
       return NextResponse.json({
         status: 'success',
         message: 'Migration complete! All local datasets successfully migrated to MongoDB.',
@@ -148,6 +164,7 @@ export async function POST(req: NextRequest) {
           queries: migratedQueries,
           siteSettings: migratedSettings,
           staffUsers: migratedStaff,
+          categories: migratedCategories,
         },
       });
     }
@@ -179,16 +196,24 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ status: 'success', message: 'Staff users synced to MongoDB' });
     }
 
+    if (action === 'save_categories' && Array.isArray(payload)) {
+      await CategoryModel.deleteMany({});
+      await CategoryModel.insertMany(payload);
+      return NextResponse.json({ status: 'success', message: 'Categories synced to MongoDB' });
+    }
+
     if (action === 'reset') {
       await CourseModel.deleteMany({});
       await StudentQueryModel.deleteMany({});
       await SiteSettingsModel.deleteMany({});
       await StaffUserModel.deleteMany({});
+      await CategoryModel.deleteMany({});
 
       await CourseModel.insertMany(INITIAL_COURSES);
       await StudentQueryModel.insertMany(INITIAL_QUERIES);
       await SiteSettingsModel.create({ settingId: 'default_site_config', ...DEFAULT_SITE_SETTINGS });
       await StaffUserModel.insertMany(DEFAULT_STAFF_USERS);
+      await CategoryModel.insertMany(DEFAULT_CATEGORIES);
 
       return NextResponse.json({ status: 'success', message: 'Database reset to seed defaults' });
     }

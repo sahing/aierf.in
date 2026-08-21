@@ -8,6 +8,7 @@ import QuickStats from '../components/QuickStats';
 import WhyTrustUs from '../components/WhyTrustUs';
 import ProcessSteps from '../components/ProcessSteps';
 import FeaturedCourses from '../components/FeaturedCourses';
+import JobOpeningsSection from '../components/JobOpeningsSection';
 import ServicesSection from '../components/ServicesSection';
 import AboutSection from '../components/AboutSection';
 import StudentBenefits from '../components/StudentBenefits';
@@ -201,7 +202,11 @@ export default function Home() {
           viewport={{ once: true, margin: '-40px' }}
           transition={{ duration: 0.5, ease: 'easeOut' }}
         >
-          <WhyTrustUs />
+          <WhyTrustUs
+            siteSettings={siteSettings}
+            sectionTitle={siteSettings.whyTrustSectionTitle}
+            sectionSubtitle={siteSettings.whyTrustSectionSubtitle}
+          />
         </motion.div>
 
         {/* 4 Step Guidance Process */}
@@ -211,7 +216,30 @@ export default function Home() {
           viewport={{ once: true, margin: '-40px' }}
           transition={{ duration: 0.5, ease: 'easeOut' }}
         >
-          <ProcessSteps />
+          <ProcessSteps
+            sectionTitle={siteSettings.processSectionTitle}
+            sectionSubtitle={siteSettings.processSectionSubtitle}
+          />
+        </motion.div>
+
+        {/* Urgent Job Openings Section */}
+        <motion.div
+          initial={{ opacity: 0, y: 24 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, margin: '-40px' }}
+          transition={{ duration: 0.5, ease: 'easeOut' }}
+        >
+          <JobOpeningsSection
+            sectionTitle={siteSettings.jobsSectionTitle}
+            sectionSubtitle={siteSettings.jobsSectionSubtitle}
+            onApplyJob={(job) => {
+              setSelectedCourseForModal(`Job Application: ${job.title}`);
+              setSelectedServiceForModal('Counselling');
+              setCounselingModalOpen(true);
+            }}
+            helplinePhone={siteSettings.helplinePhone}
+            whatsappNumber={siteSettings.whatsappNumber}
+          />
         </motion.div>
 
         {/* Featured Courses Catalog */}
@@ -224,6 +252,8 @@ export default function Home() {
           <FeaturedCourses
             courses={courses}
             onSelectCourseToApply={handleSelectCourseToApply}
+            sectionTitle={siteSettings.coursesSectionTitle}
+            sectionSubtitle={siteSettings.coursesSectionSubtitle}
           />
         </motion.div>
 
@@ -236,6 +266,8 @@ export default function Home() {
         >
           <ServicesSection
             onOpenCounselingModal={(serviceType) => handleOpenCounselingModal(serviceType || 'Education Loan')}
+            sectionTitle={siteSettings.servicesSectionTitle}
+            sectionSubtitle={siteSettings.servicesSectionSubtitle}
           />
         </motion.div>
 
@@ -256,7 +288,11 @@ export default function Home() {
           viewport={{ once: true, margin: '-40px' }}
           transition={{ duration: 0.5, ease: 'easeOut' }}
         >
-          <AboutSection />
+          <AboutSection
+            siteSettings={siteSettings}
+            sectionTitle={siteSettings.aboutSectionTitle}
+            sectionSubtitle={siteSettings.aboutSectionSubtitle}
+          />
         </motion.div>
 
         {/* Student Benefits Grid */}
@@ -304,6 +340,8 @@ export default function Home() {
             onQuerySubmitted={refreshData}
             prefilledCourse={selectedCourseForModal}
             siteSettings={siteSettings}
+            sectionTitle={siteSettings.contactSectionTitle}
+            sectionSubtitle={siteSettings.contactSectionSubtitle}
           />
         </motion.div>
 

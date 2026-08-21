@@ -1,4 +1,4 @@
-import { Course, StudentQuery, INITIAL_COURSES, INITIAL_QUERIES } from './data';
+import { Course, StudentQuery, JobPosting, INITIAL_COURSES, INITIAL_QUERIES, INITIAL_JOBS } from './data';
 
 export interface SiteSettings {
   heroTitle: string;
@@ -30,6 +30,27 @@ export interface SiteSettings {
   whatsappDefaultMessage?: string;
   whatsappSupportAgentName?: string;
   whatsappSupportAgentRole?: string;
+  jobsSectionTitle?: string;
+  jobsSectionSubtitle?: string;
+  jobsSectionBg?: string;
+  coursesSectionTitle?: string;
+  coursesSectionSubtitle?: string;
+  coursesSectionBg?: string;
+  servicesSectionTitle?: string;
+  servicesSectionSubtitle?: string;
+  servicesSectionBg?: string;
+  whyTrustSectionTitle?: string;
+  whyTrustSectionSubtitle?: string;
+  whyTrustSectionBg?: string;
+  processSectionTitle?: string;
+  processSectionSubtitle?: string;
+  processSectionBg?: string;
+  aboutSectionTitle?: string;
+  aboutSectionSubtitle?: string;
+  aboutSectionBg?: string;
+  contactSectionTitle?: string;
+  contactSectionSubtitle?: string;
+  contactSectionBg?: string;
   themeMode?: 'light' | 'dark';
 }
 
@@ -51,43 +72,88 @@ export interface StaffUser {
   createdAt: string;
 }
 
+export interface CategoryItem {
+  id: string;
+  name: string;
+  type: 'Course' | 'Job' | 'General';
+  description?: string;
+}
+
 const STORAGE_KEYS = {
-  COURSES: 'aierf_courses_v1',
-  QUERIES: 'aierf_queries_v1',
-  SETTINGS: 'aierf_site_settings_v1',
-  STAFF: 'aierf_staff_users_v1',
+  COURSES: 'clc_courses_v1',
+  JOBS: 'clc_jobs_v1',
+  QUERIES: 'clc_queries_v1',
+  SETTINGS: 'clc_site_settings_v1',
+  STAFF: 'clc_staff_users_v1',
+  CATEGORIES: 'clc_categories_v1',
 };
 
+export const DEFAULT_CATEGORIES: CategoryItem[] = [
+  { id: 'cat-1', name: 'Healthcare & Nursing', type: 'General', description: 'Nursing, B.Sc Nursing, GNM, MBBS & Medical Stream' },
+  { id: 'cat-2', name: 'Medical', type: 'Course', description: 'MBBS, BDS, MD Medical admissions and clinical streams' },
+  { id: 'cat-3', name: 'Nursing', type: 'Course', description: 'B.Sc Nursing, GNM, Post Basic B.Sc Nursing' },
+  { id: 'cat-4', name: 'Engineering & Tech', type: 'General', description: 'B.Tech, Polytechnic Diploma, Computer Science & IT' },
+  { id: 'cat-5', name: 'Pharmacy', type: 'Course', description: 'B.Pharm, D.Pharm, M.Pharm degree courses' },
+  { id: 'cat-6', name: 'Management & BBA', type: 'General', description: 'MBA, BBA, Hospital Management, Hospitality' },
+  { id: 'cat-7', name: 'IT & Software', type: 'Job', description: 'Software Development, Web Engineering, IT Support' },
+  { id: 'cat-8', name: 'Customer Support & BPO', type: 'Job', description: 'Customer Helpline, Telecaller, Operations' },
+  { id: 'cat-9', name: 'Hospitality & Hotel Mgmt', type: 'Job', description: 'Hotel Operations, Front Office, F&B Service' },
+  { id: 'cat-10', name: 'Finance & Accounts', type: 'Job', description: 'Accounts Executive, GST Practitioner, Banking' },
+  { id: 'cat-11', name: 'Paramedical & Allied Health', type: 'Course', description: 'DMLT, BMLT, Radiology, Physiotherapy' },
+  { id: 'cat-12', name: 'General Career Guidance', type: 'General', description: 'General education counseling and placement guidance' },
+];
+
 export const DEFAULT_SITE_SETTINGS: SiteSettings = {
-  heroTitle: 'Empowering Higher Education & Student Credit Card Admissions',
-  heroSubtitle: 'Angel Institute of Educational Research & Foundation (AIERF) provides direct college admission guidance, WBSCC loan support, and career counseling for Nursing, Medical, Engineering, Pharmacy, and Management streams.',
-  announcementBar: '🎯 Admissions Open for 2026-27 Academic Session | West Bengal Student Credit Card & Loan Assistance Active',
-  helplinePhone: '+91 81161 31986 / +91 79801 44071',
-  secondaryPhone: '+91 79801 44071',
-  helplineEmail: 'info@aierf.in',
+  heroTitle: 'Lifting Careers, Empowering Your Future',
+  heroSubtitle: 'Career Lift Consultancy provides direct college admission guidance, WBSCC loan support, and recruitment placement services for Job Seekers and Students.',
+  announcementBar: '🚀 Urgent Job Openings & College Admissions Open for 2026 Session | Contact Career Lift Consultancy Helpline',
+  helplinePhone: '+91 77974 30255',
+  secondaryPhone: '+91 77974 30255',
+  helplineEmail: 'careerliftplacement@gmail.com',
   officeAddress: 'Rahana 2 No. More, Amdanga, North 24 Parganas, West Bengal, India - 743221',
-  regionalBranchAddress: 'Siliguri Branch Office, Hill Cart Road, Siliguri, West Bengal, India',
+  regionalBranchAddress: 'Kolkata & Siliguri Placement Offices, West Bengal, India',
   officeHours: 'Monday – Saturday: 10:00 AM – 6:00 PM (Sunday: By Appointment)',
-  emergencyNotice: 'Free Career Counselling & College Shortlisting Seminars Available Every Saturday at Kolkata & Siliguri Offices.',
+  emergencyNotice: 'Free Career Counselling, Job Placement Drives & College Guidance Seminars Available Every Saturday.',
   primaryAccentColor: 'blue',
-  heroImageUrl: 'https://images.unsplash.com/photo-1541829070764-84a7d30dd3f3?auto=format&fit=crop&w=1200&q=80',
-  instituteName: 'Angel Institute (AIERF)',
-  instituteTagline: 'Educational Research & Foundation',
-  facebookUrl: 'https://facebook.com/aierf.official',
-  instagramUrl: 'https://instagram.com/aierf_admissions',
-  youtubeUrl: 'https://youtube.com/@angelinstitute',
-  linkedinUrl: 'https://linkedin.com/company/angel-institute-aierf',
-  seoTitle: 'Angel Institute (AIERF) | Higher Education & Student Credit Card Admissions',
-  seoDescription: 'Angel Institute of Educational Research & Foundation (AIERF) provides direct college admission guidance, WBSCC loan support, and career counseling for Nursing, Medical, Engineering, Pharmacy, and Management streams.',
-  seoKeywords: 'Education Loan Assistance, Student Credit Card West Bengal, Scholarship Guidance, Career Counselling, Admission Consultancy, MBBS Admission, Nursing Admission, Engineering Admission, Educational NGO, Higher Education Guidance, WB Student Credit Card, Direct College Admissions',
-  seoAuthor: 'Angel Institute of Educational Research & Foundation',
-  ogImageUrl: 'https://images.unsplash.com/photo-1541829070764-84a7d30dd3f3?auto=format&fit=crop&w=1200&q=80',
-  canonicalUrl: 'https://aierf.in',
+  heroImageUrl: '/logo.jpeg',
+  instituteName: 'Career Lift Consultancy',
+  instituteTagline: 'LIFTING CAREERS, EMPOWERING FUTURE',
+  jobsSectionTitle: 'Current Job Openings & Hiring Drives',
+  jobsSectionSubtitle: 'Explore verified job opportunities across Healthcare, BPO, IT, Hospitality, and Corporate sectors. Apply directly through Career Lift Consultancy.',
+  jobsSectionBg: 'dark',
+  coursesSectionTitle: 'Explore Popular Courses & Direct Admissions',
+  coursesSectionSubtitle: 'Comprehensive undergraduate, diploma, and postgraduate courses with direct admission support & WBSCC loan assistance.',
+  coursesSectionBg: 'slate',
+  servicesSectionTitle: 'Our Expert Consultancy Services',
+  servicesSectionSubtitle: 'From direct college admission guidance to educational loans and job placements, we support your full career lifecycle.',
+  servicesSectionBg: 'white',
+  whyTrustSectionTitle: 'Why Choose Career Lift Consultancy?',
+  whyTrustSectionSubtitle: 'We provide transparent, student-first educational guidance and guaranteed recruitment placement assistance.',
+  whyTrustSectionBg: 'white',
+  processSectionTitle: 'Four Simple Steps to Academic & Career Success',
+  processSectionSubtitle: 'We guide you smoothly from career discovery to final university enrollment and recruitment placement.',
+  processSectionBg: 'slate',
+  aboutSectionTitle: 'About Career Lift Consultancy',
+  aboutSectionSubtitle: 'Your trusted partner in educational admissions, WBSCC student credit card guidance, and job placement drives.',
+  aboutSectionBg: 'white',
+  contactSectionTitle: 'Send Us Your Educational Query',
+  contactSectionSubtitle: 'Fill in your details below and our senior counsellors will contact you within 24 hours.',
+  contactSectionBg: 'white',
+  facebookUrl: 'https://www.facebook.com/profile.php?id=61577050235335',
+  instagramUrl: 'https://instagram.com/careerliftconsultancy',
+  youtubeUrl: 'https://youtube.com/@careerliftconsultancy',
+  linkedinUrl: 'https://linkedin.com/company/careerliftconsultancy',
+  seoTitle: 'Career Lift Consultancy | Job Placement & College Admissions',
+  seoDescription: 'Career Lift Consultancy provides expert recruitment job placement, direct college admission guidance, WBSCC loan support, and career counseling.',
+  seoKeywords: 'Career Lift Consultancy, Job Placement Kolkata, Urgent Jobs West Bengal, Education Loan Assistance, Student Credit Card, Nursing Admission, Engineering Jobs',
+  seoAuthor: 'Career Lift Consultancy',
+  ogImageUrl: '/logo.jpeg',
+  canonicalUrl: 'https://careerlift.in',
   whatsappEnabled: true,
-  whatsappNumber: '+918116131986',
-  whatsappDefaultMessage: 'Hello Angel Institute! I need student admission counselling & course fee details.',
-  whatsappSupportAgentName: 'AIERF Admission Helpline',
-  whatsappSupportAgentRole: 'Senior Admission Counsellor',
+  whatsappNumber: '+917797430255',
+  whatsappDefaultMessage: 'Hello Career Lift Consultancy! I am interested in job openings and course admission details.',
+  whatsappSupportAgentName: 'Career Lift Helpline',
+  whatsappSupportAgentRole: 'Senior Career Consultant',
   themeMode: 'light',
 };
 
@@ -158,14 +224,72 @@ export const saveStoredCourses = (courses: Course[]): void => {
   if (typeof window === 'undefined') return;
   try {
     localStorage.setItem(STORAGE_KEYS.COURSES, JSON.stringify(courses));
-    // Background async sync to MongoDB
     fetch('/api/admin/data', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: 'save_courses', payload: courses }),
-    }).catch((err) => console.warn('MongoDB course sync warning:', err));
+    }).catch((err) => console.warn('Course sync warning:', err));
   } catch (e) {
     console.error('Failed to save courses to storage', e);
+  }
+};
+
+export const getStoredJobs = (): JobPosting[] => {
+  if (typeof window === 'undefined') return INITIAL_JOBS;
+  try {
+    const item = localStorage.getItem(STORAGE_KEYS.JOBS);
+    if (!item) {
+      localStorage.setItem(STORAGE_KEYS.JOBS, JSON.stringify(INITIAL_JOBS));
+      return INITIAL_JOBS;
+    }
+    return JSON.parse(item);
+  } catch (e) {
+    console.error('Failed to load jobs from storage', e);
+    return INITIAL_JOBS;
+  }
+};
+
+export const saveStoredJobs = (jobs: JobPosting[]): void => {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.setItem(STORAGE_KEYS.JOBS, JSON.stringify(jobs));
+    // Background async sync to backend API
+    fetch('/api/admin/data', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'save_jobs', payload: jobs }),
+    }).catch((err) => console.warn('Job sync warning:', err));
+  } catch (e) {
+    console.error('Failed to save jobs to storage', e);
+  }
+};
+
+export const getStoredCategories = (): CategoryItem[] => {
+  if (typeof window === 'undefined') return DEFAULT_CATEGORIES;
+  try {
+    const item = localStorage.getItem(STORAGE_KEYS.CATEGORIES);
+    if (!item) {
+      localStorage.setItem(STORAGE_KEYS.CATEGORIES, JSON.stringify(DEFAULT_CATEGORIES));
+      return DEFAULT_CATEGORIES;
+    }
+    return JSON.parse(item);
+  } catch (e) {
+    console.error('Failed to load categories from storage', e);
+    return DEFAULT_CATEGORIES;
+  }
+};
+
+export const saveStoredCategories = (categories: CategoryItem[]): void => {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.setItem(STORAGE_KEYS.CATEGORIES, JSON.stringify(categories));
+    fetch('/api/admin/data', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'save_categories', payload: categories }),
+    }).catch((err) => console.warn('Category sync warning:', err));
+  } catch (e) {
+    console.error('Failed to save categories to storage', e);
   }
 };
 
@@ -338,13 +462,14 @@ export const fetchInitialDataFromMongoDB = async (): Promise<{
   queries?: StudentQuery[];
   siteSettings?: SiteSettings;
   staffUsers?: StaffUser[];
+  categories?: CategoryItem[];
 } | null> => {
   if (typeof window === 'undefined') return null;
   try {
     const res = await fetch('/api/admin/data');
     const json = await res.json();
     if (json.status === 'success' && json.data) {
-      const { courses, queries, siteSettings, staffUsers } = json.data;
+      const { courses, queries, siteSettings, staffUsers, categories } = json.data;
       if (courses && courses.length > 0) {
         localStorage.setItem(STORAGE_KEYS.COURSES, JSON.stringify(courses));
       }
@@ -356,6 +481,9 @@ export const fetchInitialDataFromMongoDB = async (): Promise<{
       }
       if (staffUsers && staffUsers.length > 0) {
         localStorage.setItem(STORAGE_KEYS.STAFF, JSON.stringify(staffUsers));
+      }
+      if (categories && categories.length > 0) {
+        localStorage.setItem(STORAGE_KEYS.CATEGORIES, JSON.stringify(categories));
       }
       return json.data;
     }
@@ -369,7 +497,7 @@ export const checkMongoDBHealthStatus = async (): Promise<{
   connected: boolean;
   status: string;
   dbName?: string;
-  counts?: { courses: number; queries: number; siteSettings: boolean; staffUsers: number };
+  counts?: { courses: number; queries: number; siteSettings: boolean; staffUsers: number; categories?: number };
   message: string;
 }> => {
   try {
@@ -405,7 +533,7 @@ export const checkMongoDBHealthStatus = async (): Promise<{
 export const migrateDataToMongoDB = async (): Promise<{
   success: boolean;
   message: string;
-  migrated?: { courses: number; queries: number; siteSettings: boolean; staffUsers: number };
+  migrated?: { courses: number; queries: number; siteSettings: boolean; staffUsers: number; categories?: number };
 }> => {
   try {
     const payload = {
@@ -413,6 +541,7 @@ export const migrateDataToMongoDB = async (): Promise<{
       queries: getStoredQueries(),
       siteSettings: getStoredSiteSettings(),
       staffUsers: getStoredStaffUsers(),
+      categories: getStoredCategories(),
     };
 
     const res = await fetch('/api/admin/data', {

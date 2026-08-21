@@ -18,28 +18,33 @@ import {
 interface FeaturedCoursesProps {
   courses: Course[];
   onSelectCourseToApply: (courseTitle: string) => void;
+  sectionTitle?: string;
+  sectionSubtitle?: string;
+  sectionBg?: string;
 }
 
 export default function FeaturedCourses({
   courses,
   onSelectCourseToApply,
+  sectionTitle,
+  sectionSubtitle,
+  sectionBg = 'white',
 }: FeaturedCoursesProps) {
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [searchQuery, setSearchQuery] = useState<string>('');
 
-  const categories = [
-    'All',
-    'Medical',
-    'Nursing',
-    'Engineering',
-    'Pharmacy',
-    'Management',
-    'Law',
-    'Paramedical',
-    'IT',
-    'Science',
-    'Commerce'
-  ];
+  const dynamicCategoryList = Array.from(
+    new Set([
+      'Medical',
+      'Nursing',
+      'Engineering',
+      'Pharmacy',
+      'Management',
+      'Paramedical',
+      ...courses.map((c) => c.category).filter(Boolean),
+    ])
+  );
+  const categories = ['All', ...dynamicCategoryList];
 
   const activeCourses = courses.filter((c) => c.isActive !== false);
 
@@ -72,10 +77,10 @@ export default function FeaturedCourses({
               Study Opportunities
             </span>
             <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-2">
-              Featured Academic Courses & Programs
+              {sectionTitle || 'Featured Academic Courses & Programs'}
             </h2>
             <p className="text-xs sm:text-sm text-slate-600 mt-1">
-              Guaranteed admission support for recognized Medical, Nursing, Engineering, Management, and Professional degrees.
+              {sectionSubtitle || 'Guaranteed admission support for recognized Medical, Nursing, Engineering, Management, and Professional degrees.'}
             </p>
           </div>
 

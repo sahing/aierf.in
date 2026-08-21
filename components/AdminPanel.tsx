@@ -1,11 +1,13 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
-import { Course, StudentQuery } from '../lib/data';
-import { 
-  getStoredCourses, 
-  saveStoredCourses, 
-  getStoredQueries, 
+import { Course, StudentQuery, JobPosting } from '../lib/data';
+import {
+  getStoredCourses,
+  saveStoredCourses,
+  getStoredJobs,
+  saveStoredJobs,
+  getStoredQueries,
   saveStoredQueries,
   resetDataToSeed,
   getStoredSiteSettings,
@@ -14,6 +16,10 @@ import {
   getStoredStaffUsers,
   saveStoredStaffUsers,
   StaffUser,
+  getStoredCategories,
+  saveStoredCategories,
+  CategoryItem,
+  DEFAULT_CATEGORIES,
   checkMongoDBHealthStatus,
   migrateDataToMongoDB,
   fetchInitialDataFromMongoDB,
@@ -21,30 +27,33 @@ import {
   getOverdueNewQueries,
   triggerOverdueQueryReminders
 } from '../lib/storage';
-import { 
-  getAdminSession, 
-  clearAdminSession, 
+import {
+  getAdminSession,
+  clearAdminSession,
+  setCustomAdminUsername,
   setCustomAdminPassword,
-  AdminSession 
+  saveAdminSession,
+  AdminSession
 } from '../lib/authStorage';
 import AdminLoginForm from './AdminLoginForm';
 import QueryVolumeChart from './QueryVolumeChart';
-import { 
-  LayoutDashboard, 
-  Users, 
-  GraduationCap, 
-  Search, 
-  Plus, 
-  Edit, 
-  Trash2, 
-  CheckCircle, 
-  X, 
-  Download, 
-  RefreshCw, 
-  FileText, 
-  MessageSquare, 
-  Phone, 
-  Mail, 
+import {
+  LayoutDashboard,
+  Users,
+  GraduationCap,
+  Briefcase,
+  Search,
+  Plus,
+  Edit,
+  Trash2,
+  CheckCircle,
+  X,
+  Download,
+  RefreshCw,
+  FileText,
+  MessageSquare,
+  Phone,
+  Mail,
   Sparkles,
   ShieldCheck,
   Check,
@@ -66,7 +75,11 @@ import {
   Clock,
   AlertTriangle,
   BellRing,
-  Upload
+  Upload,
+  Tag,
+  PlusCircle,
+  LayoutGrid,
+  Megaphone
 } from 'lucide-react';
 
 interface AdminPanelProps {
@@ -77,14 +90,49 @@ interface AdminPanelProps {
 
 export default function AdminPanel({ isOpen, onClose, onDataChanged }: AdminPanelProps) {
   const [session, setSession] = useState<AdminSession | null>(null);
-  const [activeTab, setActiveTab] = useState<'dashboard' | 'queries' | 'cms' | 'courses' | 'staff' | 'settings'>('dashboard');
-  
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'queries' | 'cms' | 'jobs' | 'courses' | 'categories' | 'staff' | 'settings'>('dashboard');
+
+  // Mandatory First Login Credentials Change State
+  const [showChangeCredsModal, setShowChangeCredsModal] = useState(false);
+  const [newUsername, setNewUsername] = useState('');
+  const [credsError, setCredsError] = useState('');
+  const [credsSuccess, setCredsSuccess] = useState('');
+
   const [queries, setQueries] = useState<StudentQuery[]>([]);
   const [courses, setCourses] = useState<Course[]>([]);
+  const [jobs, setJobs] = useState<JobPosting[]>([]);
+
+  // Category State
+  const [categories, setCategories] = useState<CategoryItem[]>(() => getStoredCategories());
+  const [showCategoryModal, setShowCategoryModal] = useState(false);
+  const [editingCategory, setEditingCategory] = useState<CategoryItem | null>(null);
+  const [categoryForm, setCategoryForm] = useState({
+    name: '',
+    type: 'General' as 'Course' | 'Job' | 'General',
+    description: '',
+  });
+
+  // Job Add/Edit Modal State
+  const [showJobModal, setShowJobModal] = useState(false);
+  const [editingJob, setEditingJob] = useState<JobPosting | null>(null);
+  const [jobForm, setJobForm] = useState({
+    title: '',
+    companyName: '',
+    location: '',
+    category: 'Healthcare',
+    jobType: 'Full-time',
+    salaryRange: '₹15,000 - ₹25,000 / month',
+    experience: '0 - 2 Years',
+    openings: 5,
+    description: '',
+    requirements: '',
+    isUrgent: false,
+  });
 
   // CMS State
   const [siteSettings, setSiteSettings] = useState<SiteSettings>(() => getStoredSiteSettings());
   const [cmsSaveMsg, setCmsSaveMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [cmsGroupTab, setCmsGroupTab] = useState<'all' | 'branding' | 'marquee' | 'hero' | 'sections' | 'whatsapp' | 'seo'>('all');
 
   // Staff State
   const [staffUsers, setStaffUsers] = useState<StaffUser[]>(() => getStoredStaffUsers());
@@ -95,7 +143,7 @@ export default function AdminPanel({ isOpen, onClose, onDataChanged }: AdminPane
     email: '',
     role: 'Senior Counsellor' as StaffUser['role'],
   });
-  
+
   // Filter States for Queries
   const [querySearch, setQuerySearch] = useState('');
   const [queryStatusFilter, setQueryStatusFilter] = useState('All');
@@ -192,8 +240,10 @@ export default function AdminPanel({ isOpen, onClose, onDataChanged }: AdminPane
     setDbLoading(true);
     setQueries(getStoredQueries());
     setCourses(getStoredCourses());
+    setJobs(getStoredJobs());
     setSiteSettings(getStoredSiteSettings());
     setStaffUsers(getStoredStaffUsers());
+    setCategories(getStoredCategories());
 
     const result = await fetchInitialDataFromMongoDB();
     if (result) {
@@ -201,19 +251,129 @@ export default function AdminPanel({ isOpen, onClose, onDataChanged }: AdminPane
       if (result.courses) setCourses(result.courses);
       if (result.siteSettings) setSiteSettings(result.siteSettings);
       if (result.staffUsers) setStaffUsers(result.staffUsers);
+      if (result.categories) setCategories(result.categories);
     }
     await handleCheckDbHealth();
     setDbLoading(false);
   }, []);
 
+  // Category Management Handlers
+  const handleOpenCategoryModal = (catToEdit?: CategoryItem) => {
+    if (catToEdit) {
+      setEditingCategory(catToEdit);
+      setCategoryForm({
+        name: catToEdit.name,
+        type: catToEdit.type,
+        description: catToEdit.description || '',
+      });
+    } else {
+      setEditingCategory(null);
+      setCategoryForm({
+        name: '',
+        type: 'General',
+        description: '',
+      });
+    }
+    setShowCategoryModal(true);
+  };
+
+  const handleSaveCategory = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!categoryForm.name.trim()) return;
+
+    if (editingCategory) {
+      const updated = categories.map((c) =>
+        c.id === editingCategory.id
+          ? {
+            ...c,
+            name: categoryForm.name.trim(),
+            type: categoryForm.type,
+            description: categoryForm.description.trim(),
+          }
+          : c
+      );
+      setCategories(updated);
+      saveStoredCategories(updated);
+    } else {
+      const newCat: CategoryItem = {
+        id: `cat-${Date.now()}`,
+        name: categoryForm.name.trim(),
+        type: categoryForm.type,
+        description: categoryForm.description.trim(),
+      };
+      const updated = [...categories, newCat];
+      setCategories(updated);
+      saveStoredCategories(updated);
+    }
+
+    setShowCategoryModal(false);
+    if (onDataChanged) onDataChanged();
+  };
+
+  const handleDeleteCategory = (id: string) => {
+    if (!confirm('Are you sure you want to delete this category? Courses and jobs linked to it will remain intact.')) return;
+    const updated = categories.filter((c) => c.id !== id);
+    setCategories(updated);
+    saveStoredCategories(updated);
+    if (onDataChanged) onDataChanged();
+  };
+
   useEffect(() => {
     if (isOpen) {
       queueMicrotask(() => {
-        setSession(getAdminSession());
+        const sess = getAdminSession();
+        setSession(sess);
+        if (sess?.user?.mustChangePassword) {
+          setShowChangeCredsModal(true);
+        }
         handleRefreshSummary();
       });
     }
   }, [isOpen, handleRefreshSummary]);
+
+  const handleChangeDefaultCredentials = (e: React.FormEvent) => {
+    e.preventDefault();
+    setCredsError('');
+    setCredsSuccess('');
+
+    const trimmedUsername = newUsername.trim();
+    if (!trimmedUsername || trimmedUsername.length < 4) {
+      setCredsError('Username must be at least 4 characters long.');
+      return;
+    }
+    if (!newPassword || newPassword.length < 6) {
+      setCredsError('Password must be at least 6 characters long.');
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setCredsError('New Password and Confirm Password do not match.');
+      return;
+    }
+    if (trimmedUsername.toLowerCase() === 'admin' && newPassword === 'angel@admin2026') {
+      setCredsError('You must choose a new username and password different from the default.');
+      return;
+    }
+
+    setCustomAdminUsername(trimmedUsername);
+    setCustomAdminPassword(newPassword);
+
+    const updatedSession: AdminSession = {
+      ...session!,
+      user: {
+        ...session!.user,
+        username: trimmedUsername,
+        mustChangePassword: false,
+      },
+    };
+    saveAdminSession(updatedSession);
+    setSession(updatedSession);
+
+    setCredsSuccess('Security Update Success! Your new admin username and password have been saved.');
+    setTimeout(() => {
+      setShowChangeCredsModal(false);
+      setCredsSuccess('');
+    }, 1500);
+  };
 
   if (!isOpen) return null;
 
@@ -336,15 +496,15 @@ export default function AdminPanel({ isOpen, onClose, onDataChanged }: AdminPane
       const updated = courses.map((c) =>
         c.id === editingCourse.id
           ? {
-              ...c,
-              title: courseForm.title,
-              category: courseForm.category,
-              duration: courseForm.duration,
-              eligibility: courseForm.eligibility,
-              description: courseForm.description,
-              careerProspects: careersArr,
-              popularInstitutions: courseForm.popularInstitutions,
-            }
+            ...c,
+            title: courseForm.title,
+            category: courseForm.category,
+            duration: courseForm.duration,
+            eligibility: courseForm.eligibility,
+            description: courseForm.description,
+            careerProspects: careersArr,
+            popularInstitutions: courseForm.popularInstitutions,
+          }
           : c
       );
       setCourses(updated);
@@ -370,6 +530,88 @@ export default function AdminPanel({ isOpen, onClose, onDataChanged }: AdminPane
     if (onDataChanged) onDataChanged();
   };
 
+  // Job Posting Handlers
+  const handleToggleJobActive = (id: string) => {
+    const updated = jobs.map((j) => (j.id === id ? { ...j, isActive: !j.isActive } : j));
+    setJobs(updated);
+    saveStoredJobs(updated);
+    if (onDataChanged) onDataChanged();
+  };
+
+  const handleDeleteJob = (id: string) => {
+    if (!confirm('Are you sure you want to delete this job posting?')) return;
+    const updated = jobs.filter((j) => j.id !== id);
+    setJobs(updated);
+    saveStoredJobs(updated);
+    if (onDataChanged) onDataChanged();
+  };
+
+  const handleOpenJobModal = (jobToEdit?: JobPosting) => {
+    if (jobToEdit) {
+      setEditingJob(jobToEdit);
+      setJobForm({
+        title: jobToEdit.title,
+        companyName: jobToEdit.companyName,
+        location: jobToEdit.location,
+        category: jobToEdit.category,
+        jobType: jobToEdit.jobType,
+        salaryRange: jobToEdit.salaryRange,
+        experience: jobToEdit.experience,
+        openings: jobToEdit.openings,
+        description: jobToEdit.description,
+        requirements: jobToEdit.requirements,
+        isUrgent: jobToEdit.isUrgent || false,
+      });
+    } else {
+      setEditingJob(null);
+      setJobForm({
+        title: '',
+        companyName: '',
+        location: 'Kolkata, West Bengal',
+        category: 'Healthcare',
+        jobType: 'Full-time',
+        salaryRange: '₹15,000 - ₹25,000 / month',
+        experience: '0 - 2 Years',
+        openings: 5,
+        description: '',
+        requirements: '',
+        isUrgent: false,
+      });
+    }
+    setShowJobModal(true);
+  };
+
+  const handleSaveJob = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!jobForm.title || !jobForm.companyName) return;
+
+    if (editingJob) {
+      const updated = jobs.map((j) =>
+        j.id === editingJob.id
+          ? {
+            ...j,
+            ...jobForm,
+          }
+          : j
+      );
+      setJobs(updated);
+      saveStoredJobs(updated);
+    } else {
+      const newJob: JobPosting = {
+        id: `job-${Date.now()}`,
+        ...jobForm,
+        createdAt: new Date().toISOString().slice(0, 10),
+        isActive: true,
+      };
+      const updated = [newJob, ...jobs];
+      setJobs(updated);
+      saveStoredJobs(updated);
+    }
+
+    setShowJobModal(false);
+    if (onDataChanged) onDataChanged();
+  };
+
   const handleExportCSV = () => {
     const headers = ['ID', 'Name', 'Mobile', 'Email', 'Course Interested', 'Qualification', 'Service Needed', 'Status', 'Date', 'Message', 'Notes'];
     const rows = queries.map((q) => [
@@ -390,7 +632,8 @@ export default function AdminPanel({ isOpen, onClose, onDataChanged }: AdminPane
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement('a');
     link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `Angel_Institute_Leads_${new Date().toISOString().slice(0, 10)}.csv`);
+    const safeName = (siteSettings.instituteName || 'Consultancy').replace(/[^a-zA-Z0-9]/g, '_');
+    link.setAttribute('download', `${safeName}_Leads_${new Date().toISOString().slice(0, 10)}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -552,7 +795,7 @@ export default function AdminPanel({ isOpen, onClose, onDataChanged }: AdminPane
   return (
     <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-2 sm:p-4 overflow-y-auto">
       <div className="bg-white w-full max-w-6xl rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[92vh]">
-        
+
         {/* Admin Header */}
         <div className="bg-slate-900 text-white px-6 py-4 flex items-center justify-between border-b border-slate-800 shrink-0">
           <div className="flex items-center gap-3">
@@ -562,7 +805,7 @@ export default function AdminPanel({ isOpen, onClose, onDataChanged }: AdminPane
             <div>
               <div className="flex items-center gap-2">
                 <h2 className="text-base font-extrabold text-white">
-                  Angel Institute — Management Panel
+                  {siteSettings.instituteName || 'Career Lift Consultancy'} — Management Panel
                 </h2>
                 <span className="bg-amber-400 text-slate-950 text-[10px] font-bold px-2 py-0.5 rounded-full">
                   ADMIN PORTAL
@@ -608,11 +851,10 @@ export default function AdminPanel({ isOpen, onClose, onDataChanged }: AdminPane
           <div className="flex items-center gap-2">
             <button
               onClick={() => setActiveTab('dashboard')}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
-                activeTab === 'dashboard'
-                  ? 'bg-blue-700 text-white shadow-xs'
-                  : 'text-slate-700 hover:bg-slate-200'
-              }`}
+              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${activeTab === 'dashboard'
+                ? 'bg-blue-700 text-white shadow-xs'
+                : 'text-slate-700 hover:bg-slate-200'
+                }`}
             >
               <LayoutDashboard className="w-4 h-4" />
               <span>Overview</span>
@@ -620,11 +862,10 @@ export default function AdminPanel({ isOpen, onClose, onDataChanged }: AdminPane
 
             <button
               onClick={() => setActiveTab('queries')}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
-                activeTab === 'queries'
-                  ? 'bg-blue-700 text-white shadow-xs'
-                  : 'text-slate-700 hover:bg-slate-200'
-              }`}
+              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${activeTab === 'queries'
+                ? 'bg-blue-700 text-white shadow-xs'
+                : 'text-slate-700 hover:bg-slate-200'
+                }`}
             >
               <Users className="w-4 h-4" />
               <span>Student Inquiries</span>
@@ -637,35 +878,54 @@ export default function AdminPanel({ isOpen, onClose, onDataChanged }: AdminPane
 
             <button
               onClick={() => setActiveTab('cms')}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
-                activeTab === 'cms'
-                  ? 'bg-blue-700 text-white shadow-xs'
-                  : 'text-slate-700 hover:bg-slate-200'
-              }`}
+              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${activeTab === 'cms'
+                ? 'bg-blue-700 text-white shadow-xs'
+                : 'text-slate-700 hover:bg-slate-200'
+                }`}
             >
               <Type className="w-4 h-4 text-amber-300" />
               <span>CMS & Site Content</span>
             </button>
 
             <button
+              onClick={() => setActiveTab('jobs')}
+              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${activeTab === 'jobs'
+                ? 'bg-blue-700 text-white shadow-xs'
+                : 'text-slate-700 hover:bg-slate-200'
+                }`}
+            >
+              <Briefcase className="w-4 h-4 text-amber-400" />
+              <span>Job Openings ({jobs.length})</span>
+            </button>
+
+            <button
               onClick={() => setActiveTab('courses')}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
-                activeTab === 'courses'
-                  ? 'bg-blue-700 text-white shadow-xs'
-                  : 'text-slate-700 hover:bg-slate-200'
-              }`}
+              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${activeTab === 'courses'
+                ? 'bg-blue-700 text-white shadow-xs'
+                : 'text-slate-700 hover:bg-slate-200'
+                }`}
             >
               <GraduationCap className="w-4 h-4" />
               <span>Course Catalog ({courses.length})</span>
             </button>
 
             <button
+              onClick={() => setActiveTab('categories')}
+              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${activeTab === 'categories'
+                ? 'bg-blue-700 text-white shadow-xs'
+                : 'text-slate-700 hover:bg-slate-200'
+                }`}
+            >
+              <Tag className="w-4 h-4 text-emerald-500" />
+              <span>Categories ({categories.length})</span>
+            </button>
+
+            <button
               onClick={() => setActiveTab('staff')}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
-                activeTab === 'staff'
-                  ? 'bg-blue-700 text-white shadow-xs'
-                  : 'text-slate-700 hover:bg-slate-200'
-              }`}
+              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${activeTab === 'staff'
+                ? 'bg-blue-700 text-white shadow-xs'
+                : 'text-slate-700 hover:bg-slate-200'
+                }`}
             >
               <Users className="w-4 h-4" />
               <span>Staff & Roles ({staffUsers.length})</span>
@@ -673,11 +933,10 @@ export default function AdminPanel({ isOpen, onClose, onDataChanged }: AdminPane
 
             <button
               onClick={() => setActiveTab('settings')}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
-                activeTab === 'settings'
-                  ? 'bg-blue-700 text-white shadow-xs'
-                  : 'text-slate-700 hover:bg-slate-200'
-              }`}
+              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${activeTab === 'settings'
+                ? 'bg-blue-700 text-white shadow-xs'
+                : 'text-slate-700 hover:bg-slate-200'
+                }`}
             >
               <KeyRound className="w-4 h-4" />
               <span>Security & Passwords</span>
@@ -695,7 +954,7 @@ export default function AdminPanel({ isOpen, onClose, onDataChanged }: AdminPane
 
         {/* Tab Body Content */}
         <div className="p-6 overflow-y-auto flex-1 bg-slate-50">
-          
+
           {/* Dashboard Tab */}
           {activeTab === 'dashboard' && (
             <div className="space-y-6">
@@ -957,12 +1216,11 @@ export default function AdminPanel({ isOpen, onClose, onDataChanged }: AdminPane
                               <td className="p-3 font-semibold text-blue-700">{q.courseInterested}</td>
                               <td className="p-3 text-slate-700">{q.serviceNeeded}</td>
                               <td className="p-3">
-                                <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                                  q.status === 'New' ? 'bg-red-100 text-red-800' :
+                                <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${q.status === 'New' ? 'bg-red-100 text-red-800' :
                                   q.status === 'Approved' ? 'bg-emerald-100 text-emerald-800' :
-                                  q.status === 'Contacted' ? 'bg-blue-100 text-blue-800' :
-                                  'bg-amber-100 text-amber-800'
-                                }`}>
+                                    q.status === 'Contacted' ? 'bg-blue-100 text-blue-800' :
+                                      'bg-amber-100 text-amber-800'
+                                  }`}>
                                   {q.status}
                                 </span>
                               </td>
@@ -1097,7 +1355,7 @@ export default function AdminPanel({ isOpen, onClose, onDataChanged }: AdminPane
           {/* Student Queries Manager Tab */}
           {activeTab === 'queries' && (
             <div className="space-y-6">
-              
+
               {/* 48-Hour Overdue Follow-Up Reminders Banner */}
               <div className="bg-gradient-to-r from-red-900 via-rose-900 to-slate-900 text-white p-4 rounded-2xl shadow-md flex flex-wrap items-center justify-between gap-3 border border-red-700/50">
                 <div className="flex items-center gap-3">
@@ -1137,11 +1395,10 @@ export default function AdminPanel({ isOpen, onClose, onDataChanged }: AdminPane
               </div>
 
               {remindersMsg && (
-                <div className={`p-3 rounded-xl text-xs font-bold flex items-center justify-between shadow-xs ${
-                  remindersMsg.type === 'success' ? 'bg-emerald-100 text-emerald-900 border border-emerald-300' :
+                <div className={`p-3 rounded-xl text-xs font-bold flex items-center justify-between shadow-xs ${remindersMsg.type === 'success' ? 'bg-emerald-100 text-emerald-900 border border-emerald-300' :
                   remindersMsg.type === 'info' ? 'bg-blue-100 text-blue-900 border border-blue-300' :
-                  'bg-rose-100 text-rose-900 border border-rose-300'
-                }`}>
+                    'bg-rose-100 text-rose-900 border border-rose-300'
+                  }`}>
                   <div className="flex items-center gap-2">
                     <Sparkles className="w-4 h-4 shrink-0" />
                     <span>{remindersMsg.text}</span>
@@ -1154,17 +1411,15 @@ export default function AdminPanel({ isOpen, onClose, onDataChanged }: AdminPane
               <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
                 <button
                   onClick={() => setQueryStatusFilter('All')}
-                  className={`p-3.5 rounded-2xl border text-left transition-all ${
-                    queryStatusFilter === 'All'
-                      ? 'bg-slate-900 text-white border-slate-900 shadow-md ring-2 ring-slate-900/20'
-                      : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300 hover:bg-slate-50'
-                  }`}
+                  className={`p-3.5 rounded-2xl border text-left transition-all ${queryStatusFilter === 'All'
+                    ? 'bg-slate-900 text-white border-slate-900 shadow-md ring-2 ring-slate-900/20'
+                    : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300 hover:bg-slate-50'
+                    }`}
                 >
                   <div className="flex items-center justify-between">
                     <span className="text-[11px] font-bold uppercase tracking-wider opacity-80">All Inquiries</span>
-                    <span className={`text-[11px] font-black px-2 py-0.5 rounded-full ${
-                      queryStatusFilter === 'All' ? 'bg-slate-800 text-slate-200' : 'bg-slate-100 text-slate-700'
-                    }`}>
+                    <span className={`text-[11px] font-black px-2 py-0.5 rounded-full ${queryStatusFilter === 'All' ? 'bg-slate-800 text-slate-200' : 'bg-slate-100 text-slate-700'
+                      }`}>
                       {queryCounts.total}
                     </span>
                   </div>
@@ -1174,17 +1429,15 @@ export default function AdminPanel({ isOpen, onClose, onDataChanged }: AdminPane
 
                 <button
                   onClick={() => setQueryStatusFilter('New')}
-                  className={`p-3.5 rounded-2xl border text-left transition-all ${
-                    queryStatusFilter === 'New'
-                      ? 'bg-rose-700 text-white border-rose-700 shadow-md ring-2 ring-rose-700/20'
-                      : 'bg-white text-slate-700 border-slate-200 hover:border-rose-300 hover:bg-rose-50/50'
-                  }`}
+                  className={`p-3.5 rounded-2xl border text-left transition-all ${queryStatusFilter === 'New'
+                    ? 'bg-rose-700 text-white border-rose-700 shadow-md ring-2 ring-rose-700/20'
+                    : 'bg-white text-slate-700 border-slate-200 hover:border-rose-300 hover:bg-rose-50/50'
+                    }`}
                 >
                   <div className="flex items-center justify-between">
                     <span className="text-[11px] font-bold uppercase tracking-wider text-rose-600 group-hover:text-rose-700">New Leads</span>
-                    <span className={`text-[11px] font-black px-2 py-0.5 rounded-full ${
-                      queryStatusFilter === 'New' ? 'bg-rose-800 text-rose-100' : 'bg-rose-100 text-rose-800'
-                    }`}>
+                    <span className={`text-[11px] font-black px-2 py-0.5 rounded-full ${queryStatusFilter === 'New' ? 'bg-rose-800 text-rose-100' : 'bg-rose-100 text-rose-800'
+                      }`}>
                       {queryCounts.newCount}
                     </span>
                   </div>
@@ -1194,22 +1447,20 @@ export default function AdminPanel({ isOpen, onClose, onDataChanged }: AdminPane
 
                 <button
                   onClick={() => setQueryStatusFilter('Overdue')}
-                  className={`p-3.5 rounded-2xl border text-left transition-all ${
-                    queryStatusFilter === 'Overdue'
-                      ? 'bg-red-800 text-white border-red-800 shadow-md ring-2 ring-red-800/30'
-                      : queryCounts.overdueCount > 0
+                  className={`p-3.5 rounded-2xl border text-left transition-all ${queryStatusFilter === 'Overdue'
+                    ? 'bg-red-800 text-white border-red-800 shadow-md ring-2 ring-red-800/30'
+                    : queryCounts.overdueCount > 0
                       ? 'bg-red-50 text-red-950 border-red-300 hover:bg-red-100'
                       : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300 hover:bg-slate-50'
-                  }`}
+                    }`}
                 >
                   <div className="flex items-center justify-between">
                     <span className="text-[11px] font-extrabold uppercase tracking-wider text-red-600 flex items-center gap-1">
                       <AlertTriangle className="w-3 h-3 text-red-600 shrink-0" />
                       <span>Overdue (&gt;48h)</span>
                     </span>
-                    <span className={`text-[11px] font-black px-2 py-0.5 rounded-full ${
-                      queryStatusFilter === 'Overdue' ? 'bg-red-900 text-red-100' : 'bg-red-200 text-red-900'
-                    }`}>
+                    <span className={`text-[11px] font-black px-2 py-0.5 rounded-full ${queryStatusFilter === 'Overdue' ? 'bg-red-900 text-red-100' : 'bg-red-200 text-red-900'
+                      }`}>
                       {queryCounts.overdueCount}
                     </span>
                   </div>
@@ -1219,17 +1470,15 @@ export default function AdminPanel({ isOpen, onClose, onDataChanged }: AdminPane
 
                 <button
                   onClick={() => setQueryStatusFilter('Contacted')}
-                  className={`p-3.5 rounded-2xl border text-left transition-all ${
-                    queryStatusFilter === 'Contacted'
-                      ? 'bg-blue-700 text-white border-blue-700 shadow-md ring-2 ring-blue-700/20'
-                      : 'bg-white text-slate-700 border-slate-200 hover:border-blue-300 hover:bg-blue-50/50'
-                  }`}
+                  className={`p-3.5 rounded-2xl border text-left transition-all ${queryStatusFilter === 'Contacted'
+                    ? 'bg-blue-700 text-white border-blue-700 shadow-md ring-2 ring-blue-700/20'
+                    : 'bg-white text-slate-700 border-slate-200 hover:border-blue-300 hover:bg-blue-50/50'
+                    }`}
                 >
                   <div className="flex items-center justify-between">
                     <span className="text-[11px] font-bold uppercase tracking-wider text-blue-600">Contacted</span>
-                    <span className={`text-[11px] font-black px-2 py-0.5 rounded-full ${
-                      queryStatusFilter === 'Contacted' ? 'bg-blue-800 text-blue-100' : 'bg-blue-100 text-blue-800'
-                    }`}>
+                    <span className={`text-[11px] font-black px-2 py-0.5 rounded-full ${queryStatusFilter === 'Contacted' ? 'bg-blue-800 text-blue-100' : 'bg-blue-100 text-blue-800'
+                      }`}>
                       {queryCounts.contactedCount}
                     </span>
                   </div>
@@ -1239,17 +1488,15 @@ export default function AdminPanel({ isOpen, onClose, onDataChanged }: AdminPane
 
                 <button
                   onClick={() => setQueryStatusFilter('Resolved')}
-                  className={`p-3.5 rounded-2xl border text-left transition-all ${
-                    queryStatusFilter === 'Resolved'
-                      ? 'bg-emerald-700 text-white border-emerald-700 shadow-md ring-2 ring-emerald-700/20'
-                      : 'bg-white text-slate-700 border-slate-200 hover:border-emerald-300 hover:bg-emerald-50/50'
-                  }`}
+                  className={`p-3.5 rounded-2xl border text-left transition-all ${queryStatusFilter === 'Resolved'
+                    ? 'bg-emerald-700 text-white border-emerald-700 shadow-md ring-2 ring-emerald-700/20'
+                    : 'bg-white text-slate-700 border-slate-200 hover:border-emerald-300 hover:bg-emerald-50/50'
+                    }`}
                 >
                   <div className="flex items-center justify-between">
                     <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-600">Resolved</span>
-                    <span className={`text-[11px] font-black px-2 py-0.5 rounded-full ${
-                      queryStatusFilter === 'Resolved' ? 'bg-emerald-800 text-emerald-100' : 'bg-emerald-100 text-emerald-800'
-                    }`}>
+                    <span className={`text-[11px] font-black px-2 py-0.5 rounded-full ${queryStatusFilter === 'Resolved' ? 'bg-emerald-800 text-emerald-100' : 'bg-emerald-100 text-emerald-800'
+                      }`}>
                       {queryCounts.resolvedCount}
                     </span>
                   </div>
@@ -1369,14 +1616,13 @@ export default function AdminPanel({ isOpen, onClose, onDataChanged }: AdminPane
                                 <select
                                   value={q.status}
                                   onChange={(e) => handleUpdateQueryStatus(q.id, e.target.value as any)}
-                                  className={`px-2.5 py-1 rounded-lg text-xs font-bold border focus:outline-none transition-colors ${
-                                    isOverdue ? 'bg-red-600 text-white border-red-700 ring-2 ring-red-400' :
+                                  className={`px-2.5 py-1 rounded-lg text-xs font-bold border focus:outline-none transition-colors ${isOverdue ? 'bg-red-600 text-white border-red-700 ring-2 ring-red-400' :
                                     q.status === 'New' ? 'bg-red-50 text-red-800 border-red-200' :
-                                    q.status === 'Contacted' ? 'bg-blue-50 text-blue-800 border-blue-200' :
-                                    (q.status === 'Resolved' || q.status === 'Approved') ? 'bg-emerald-50 text-emerald-800 border-emerald-200' :
-                                    q.status === 'Closed' ? 'bg-slate-100 text-slate-700 border-slate-300' :
-                                    'bg-amber-50 text-amber-800 border-amber-200'
-                                  }`}
+                                      q.status === 'Contacted' ? 'bg-blue-50 text-blue-800 border-blue-200' :
+                                        (q.status === 'Resolved' || q.status === 'Approved') ? 'bg-emerald-50 text-emerald-800 border-emerald-200' :
+                                          q.status === 'Closed' ? 'bg-slate-100 text-slate-700 border-slate-300' :
+                                            'bg-amber-50 text-amber-800 border-amber-200'
+                                    }`}
                                 >
                                   <option value="New">New</option>
                                   <option value="Contacted">Contacted</option>
@@ -1389,7 +1635,7 @@ export default function AdminPanel({ isOpen, onClose, onDataChanged }: AdminPane
 
                               <td className="p-3.5 align-top max-w-xs">
                                 <p className="text-slate-700 italic text-[11px] leading-relaxed">&quot;{q.message}&quot;</p>
-                                
+
                                 {q.counselorNotes && (
                                   <div className="mt-2 p-2 bg-amber-50 border border-amber-200 rounded-lg text-[11px] text-amber-900">
                                     <strong>Counsellor Note:</strong> {q.counselorNotes}
@@ -1436,7 +1682,7 @@ export default function AdminPanel({ isOpen, onClose, onDataChanged }: AdminPane
                               <td className="p-3.5 align-top text-right space-y-1.5">
                                 <div className="flex flex-col items-end gap-1">
                                   <a
-                                    href={`https://wa.me/${q.mobile.replace(/[^0-9]/g, '')}?text=Hello%20${encodeURIComponent(q.name)},%20this%20is%20Angel%20Institute%20regarding%20your%20query%20for%20${encodeURIComponent(q.courseInterested)}.`}
+                                    href={`https://wa.me/${q.mobile.replace(/[^0-9]/g, '')}?text=Hello%20${encodeURIComponent(q.name)},%20this%20is%20${encodeURIComponent(siteSettings.instituteName || 'Career Lift Consultancy')}%20regarding%20your%20query%20for%20${encodeURIComponent(q.courseInterested)}.`}
                                     target="_blank"
                                     rel="noopener noreferrer"
                                     className="inline-flex items-center gap-1 text-[11px] bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-2.5 py-1 rounded-lg transition-colors"
@@ -1490,7 +1736,7 @@ export default function AdminPanel({ isOpen, onClose, onDataChanged }: AdminPane
           {/* Courses Manager Tab */}
           {activeTab === 'courses' && (
             <div className="space-y-6">
-              
+
               <div className="flex items-center justify-between bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
                 <div>
                   <h3 className="text-sm font-extrabold text-slate-900">Manage Academic Course Catalog</h3>
@@ -1515,9 +1761,8 @@ export default function AdminPanel({ isOpen, onClose, onDataChanged }: AdminPane
                         <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded bg-blue-100 text-blue-900">
                           {c.category}
                         </span>
-                        <span className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full ${
-                          c.isActive ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'
-                        }`}>
+                        <span className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full ${c.isActive ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'
+                          }`}>
                           {c.isActive ? 'ACTIVE ON SITE' : 'HIDDEN'}
                         </span>
                       </div>
@@ -1525,7 +1770,7 @@ export default function AdminPanel({ isOpen, onClose, onDataChanged }: AdminPane
                       <h4 className="text-sm font-extrabold text-slate-900 mt-2">{c.title}</h4>
                       <p className="text-xs text-slate-500 font-medium">Duration: {c.duration}</p>
                       <p className="text-xs text-slate-600 mt-1 leading-snug">{c.description}</p>
-                      
+
                       <div className="mt-2 p-2 bg-slate-50 rounded-lg text-[11px] text-slate-700">
                         <strong>Eligibility:</strong> {c.eligibility}
                       </div>
@@ -1534,9 +1779,8 @@ export default function AdminPanel({ isOpen, onClose, onDataChanged }: AdminPane
                     <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
                       <button
                         onClick={() => handleToggleCourseActive(c.id)}
-                        className={`text-xs font-bold px-3 py-1 rounded-lg ${
-                          c.isActive ? 'bg-amber-100 text-amber-900' : 'bg-emerald-100 text-emerald-900'
-                        }`}
+                        className={`text-xs font-bold px-3 py-1 rounded-lg ${c.isActive ? 'bg-amber-100 text-amber-900' : 'bg-emerald-100 text-emerald-900'
+                          }`}
                       >
                         {c.isActive ? 'Hide Course' : 'Publish Course'}
                       </button>
@@ -1602,554 +1846,748 @@ export default function AdminPanel({ isOpen, onClose, onDataChanged }: AdminPane
               </div>
 
               {cmsSaveMsg && (
-                <div className={`p-4 rounded-xl text-xs font-bold flex items-center gap-2 shadow-xs border ${
-                  cmsSaveMsg.type === 'success' ? 'bg-emerald-50 text-emerald-900 border-emerald-300' : 'bg-rose-50 text-rose-900 border-rose-300'
-                }`}>
+                <div className={`p-4 rounded-xl text-xs font-bold flex items-center gap-2 shadow-xs border ${cmsSaveMsg.type === 'success' ? 'bg-emerald-50 text-emerald-900 border-emerald-300' : 'bg-rose-50 text-rose-900 border-rose-300'
+                  }`}>
                   <CheckCircle className="w-4 h-4 shrink-0" />
                   <span>{cmsSaveMsg.text}</span>
                 </div>
               )}
 
+              {/* Sub-Group Navigation Tabs for CMS Management */}
+              <div className="bg-slate-900 text-white p-3 rounded-2xl border border-slate-800 flex flex-wrap items-center gap-2">
+                <span className="text-[10px] uppercase tracking-wider font-extrabold text-amber-400 px-2 py-1 flex items-center gap-1">
+                  <Filter className="w-3 h-3" /> Filter CMS Group:
+                </span>
+                {[
+                  { id: 'all', label: 'All Sections', icon: Layers },
+                  { id: 'branding', label: '1. Brand & Contact Info', icon: Building },
+                  { id: 'marquee', label: '2. Header Marquee', icon: Megaphone },
+                  { id: 'hero', label: '3. Hero & Colors', icon: Palette },
+                  { id: 'sections', label: '4. All Page Section Headers (7)', icon: LayoutGrid },
+                  { id: 'whatsapp', label: '5. WhatsApp Widget', icon: MessageCircle },
+                  { id: 'seo', label: '6. SEO & Meta', icon: Globe },
+                ].map((g) => {
+                  const Icon = g.icon;
+                  const isActive = cmsGroupTab === g.id;
+                  return (
+                    <button
+                      key={g.id}
+                      type="button"
+                      onClick={() => setCmsGroupTab(g.id as any)}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+                        isActive
+                          ? 'bg-amber-500 text-slate-950 shadow-md font-black'
+                          : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+                      }`}
+                    >
+                      <Icon className="w-3.5 h-3.5" />
+                      <span>{g.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
               <form onSubmit={handleSaveCMS} className="space-y-6">
-                
-                {/* 1. Brand Identity & Hero Banner Content */}
-                <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4">
-                  <div className="flex items-center gap-2 text-slate-900 font-extrabold pb-3 border-b border-slate-100">
-                    <Type className="w-5 h-5 text-blue-700" />
-                    <h4 className="text-sm uppercase tracking-wider text-slate-800">1. Brand Identity & Main Hero Headlines</h4>
-                  </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-                    <div>
-                      <label className="block font-bold text-slate-800 mb-1">Institute Display Name *</label>
-                      <input
-                        type="text"
-                        required
-                        value={siteSettings.instituteName || ''}
-                        onChange={(e) => setSiteSettings({ ...siteSettings, instituteName: e.target.value })}
-                        className="w-full p-2.5 border border-slate-300 rounded-xl font-bold text-slate-900 bg-slate-50 focus:bg-white"
-                      />
+                {/* 1. Brand Identity & Main Hero Headlines */}
+                {(cmsGroupTab === 'all' || cmsGroupTab === 'branding') && (
+                  <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4">
+                    <div className="flex items-center gap-2 text-slate-900 font-extrabold pb-3 border-b border-slate-100">
+                      <Type className="w-5 h-5 text-blue-700" />
+                      <h4 className="text-sm uppercase tracking-wider text-slate-800">1. Brand Identity & Main Hero Headlines</h4>
                     </div>
 
-                    <div>
-                      <label className="block font-bold text-slate-800 mb-1">Sub-Tagline *</label>
-                      <input
-                        type="text"
-                        required
-                        value={siteSettings.instituteTagline || ''}
-                        onChange={(e) => setSiteSettings({ ...siteSettings, instituteTagline: e.target.value })}
-                        className="w-full p-2.5 border border-slate-300 rounded-xl font-medium text-slate-900 bg-slate-50 focus:bg-white"
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block font-bold text-slate-800 mb-1 text-xs">Hero Main Headline *</label>
-                    <input
-                      type="text"
-                      required
-                      value={siteSettings.heroTitle || ''}
-                      onChange={(e) => setSiteSettings({ ...siteSettings, heroTitle: e.target.value })}
-                      className="w-full p-2.5 border border-slate-300 rounded-xl font-bold text-slate-900 text-sm bg-slate-50 focus:bg-white"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block font-bold text-slate-800 mb-1 text-xs">Hero Detailed Subtitle *</label>
-                    <textarea
-                      rows={3}
-                      required
-                      value={siteSettings.heroSubtitle || ''}
-                      onChange={(e) => setSiteSettings({ ...siteSettings, heroSubtitle: e.target.value })}
-                      className="w-full p-2.5 border border-slate-300 rounded-xl text-xs text-slate-900 bg-slate-50 focus:bg-white leading-relaxed"
-                    />
-                  </div>
-                </div>
-
-                {/* 2. Contact Details & Headquarters Management */}
-                <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4">
-                  <div className="flex items-center gap-2 text-slate-900 font-extrabold pb-3 border-b border-slate-100">
-                    <Phone className="w-5 h-5 text-emerald-600" />
-                    <h4 className="text-sm uppercase tracking-wider text-slate-800">2. Contact Details & Office Addresses CMS</h4>
-                  </div>
-
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-                    <div>
-                      <label className="block font-bold text-slate-800 mb-1">Primary Helpline Phone Number(s) *</label>
-                      <input
-                        type="text"
-                        required
-                        value={siteSettings.helplinePhone || ''}
-                        onChange={(e) => setSiteSettings({ ...siteSettings, helplinePhone: e.target.value })}
-                        className="w-full p-2.5 border border-slate-300 rounded-xl font-bold text-slate-900 bg-slate-50 focus:bg-white"
-                        placeholder="+91 81161 31986 / +91 79801 44071"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block font-bold text-slate-800 mb-1">Secondary / Direct Phone Number</label>
-                      <input
-                        type="text"
-                        value={siteSettings.secondaryPhone || ''}
-                        onChange={(e) => setSiteSettings({ ...siteSettings, secondaryPhone: e.target.value })}
-                        className="w-full p-2.5 border border-slate-300 rounded-xl font-bold text-slate-900 bg-slate-50 focus:bg-white"
-                        placeholder="+91 79801 44071"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block font-bold text-slate-800 mb-1">Official Helpline Email *</label>
-                      <input
-                        type="email"
-                        required
-                        value={siteSettings.helplineEmail || ''}
-                        onChange={(e) => setSiteSettings({ ...siteSettings, helplineEmail: e.target.value })}
-                        className="w-full p-2.5 border border-slate-300 rounded-xl text-slate-900 bg-slate-50 focus:bg-white"
-                        placeholder="info@aierf.in"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block font-bold text-slate-800 mb-1">Office Hours / Working Schedule *</label>
-                      <input
-                        type="text"
-                        required
-                        value={siteSettings.officeHours || ''}
-                        onChange={(e) => setSiteSettings({ ...siteSettings, officeHours: e.target.value })}
-                        className="w-full p-2.5 border border-slate-300 rounded-xl text-slate-900 bg-slate-50 focus:bg-white"
-                        placeholder="Monday – Saturday: 10:00 AM – 6:00 PM (Sunday: By Appointment)"
-                      />
-                    </div>
-
-                    <div className="md:col-span-2">
-                      <label className="block font-bold text-slate-800 mb-1">Head Office Full Address *</label>
-                      <input
-                        type="text"
-                        required
-                        value={siteSettings.officeAddress || ''}
-                        onChange={(e) => setSiteSettings({ ...siteSettings, officeAddress: e.target.value })}
-                        className="w-full p-2.5 border border-slate-300 rounded-xl text-slate-900 bg-slate-50 focus:bg-white font-medium"
-                        placeholder="Rahana 2 No. More, Amdanga, North 24 Parganas, West Bengal, India - 743221"
-                      />
-                    </div>
-
-                    <div className="md:col-span-2">
-                      <label className="block font-bold text-slate-800 mb-1">Regional Branch Office Address</label>
-                      <input
-                        type="text"
-                        value={siteSettings.regionalBranchAddress || ''}
-                        onChange={(e) => setSiteSettings({ ...siteSettings, regionalBranchAddress: e.target.value })}
-                        className="w-full p-2.5 border border-slate-300 rounded-xl text-slate-900 bg-slate-50 focus:bg-white font-medium"
-                        placeholder="Siliguri Branch Office, Hill Cart Road, Siliguri, West Bengal, India"
-                      />
-                    </div>
-                  </div>
-
-                  {/* Social Media Links */}
-                  <div className="pt-3 border-t border-slate-100">
-                    <h5 className="text-xs font-bold text-slate-700 uppercase mb-3">Official Social Media Profiles</h5>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 text-xs">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
                       <div>
-                        <label className="block font-bold text-slate-700 mb-1">Facebook Page URL</label>
+                        <label className="block font-bold text-slate-800 mb-1">Institute Display Name *</label>
                         <input
-                          type="url"
-                          value={siteSettings.facebookUrl || ''}
-                          onChange={(e) => setSiteSettings({ ...siteSettings, facebookUrl: e.target.value })}
-                          className="w-full p-2 border border-slate-300 rounded-lg text-slate-900 bg-slate-50"
-                          placeholder="https://facebook.com/..."
+                          type="text"
+                          required
+                          value={siteSettings.instituteName || ''}
+                          onChange={(e) => setSiteSettings({ ...siteSettings, instituteName: e.target.value })}
+                          className="w-full p-2.5 border border-slate-300 rounded-xl font-bold text-slate-900 bg-slate-50 focus:bg-white"
                         />
                       </div>
+
                       <div>
-                        <label className="block font-bold text-slate-700 mb-1">Instagram URL</label>
+                        <label className="block font-bold text-slate-800 mb-1">Sub-Tagline *</label>
                         <input
-                          type="url"
-                          value={siteSettings.instagramUrl || ''}
-                          onChange={(e) => setSiteSettings({ ...siteSettings, instagramUrl: e.target.value })}
-                          className="w-full p-2 border border-slate-300 rounded-lg text-slate-900 bg-slate-50"
-                          placeholder="https://instagram.com/..."
-                        />
-                      </div>
-                      <div>
-                        <label className="block font-bold text-slate-700 mb-1">YouTube Channel URL</label>
-                        <input
-                          type="url"
-                          value={siteSettings.youtubeUrl || ''}
-                          onChange={(e) => setSiteSettings({ ...siteSettings, youtubeUrl: e.target.value })}
-                          className="w-full p-2 border border-slate-300 rounded-lg text-slate-900 bg-slate-50"
-                          placeholder="https://youtube.com/..."
-                        />
-                      </div>
-                      <div>
-                        <label className="block font-bold text-slate-700 mb-1">LinkedIn URL</label>
-                        <input
-                          type="url"
-                          value={siteSettings.linkedinUrl || ''}
-                          onChange={(e) => setSiteSettings({ ...siteSettings, linkedinUrl: e.target.value })}
-                          className="w-full p-2 border border-slate-300 rounded-lg text-slate-900 bg-slate-50"
-                          placeholder="https://linkedin.com/..."
+                          type="text"
+                          required
+                          value={siteSettings.instituteTagline || ''}
+                          onChange={(e) => setSiteSettings({ ...siteSettings, instituteTagline: e.target.value })}
+                          className="w-full p-2.5 border border-slate-300 rounded-xl font-medium text-slate-900 bg-slate-50 focus:bg-white"
                         />
                       </div>
                     </div>
-                  </div>
-                </div>
 
-                {/* 3. SEO & Search Engine Optimization Management */}
-                <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4">
-                  <div className="flex items-center gap-2 text-slate-900 font-extrabold pb-3 border-b border-slate-100">
-                    <Globe className="w-5 h-5 text-indigo-700" />
-                    <h4 className="text-sm uppercase tracking-wider text-slate-800">3. Search Engine Optimization (SEO) Management CMS</h4>
-                  </div>
-
-                  <p className="text-xs text-slate-500">
-                    Configure meta title, description, and search keywords for higher visibility on Google, Bing, and social sharing previews.
-                  </p>
-
-                  <div className="space-y-4 text-xs">
                     <div>
-                      <label className="block font-bold text-slate-800 mb-1">Meta Title Tag (&lt;title&gt;) *</label>
+                      <label className="block font-bold text-slate-800 mb-1 text-xs">Hero Main Headline *</label>
                       <input
                         type="text"
                         required
-                        value={siteSettings.seoTitle || ''}
-                        onChange={(e) => setSiteSettings({ ...siteSettings, seoTitle: e.target.value })}
-                        className="w-full p-2.5 border border-slate-300 rounded-xl font-bold text-slate-900 bg-slate-50 focus:bg-white"
-                        placeholder="Angel Institute (AIERF) | Higher Education & Student Credit Card Admissions"
+                        value={siteSettings.heroTitle || ''}
+                        onChange={(e) => setSiteSettings({ ...siteSettings, heroTitle: e.target.value })}
+                        className="w-full p-2.5 border border-slate-300 rounded-xl font-bold text-slate-900 text-sm bg-slate-50 focus:bg-white"
                       />
                     </div>
 
                     <div>
-                      <label className="block font-bold text-slate-800 mb-1">Meta Description *</label>
+                      <label className="block font-bold text-slate-800 mb-1 text-xs">Hero Detailed Subtitle *</label>
                       <textarea
                         rows={3}
                         required
-                        value={siteSettings.seoDescription || ''}
-                        onChange={(e) => setSiteSettings({ ...siteSettings, seoDescription: e.target.value })}
-                        className="w-full p-2.5 border border-slate-300 rounded-xl text-slate-900 bg-slate-50 focus:bg-white leading-relaxed"
-                        placeholder="Angel Institute of Educational Research & Foundation (AIERF) provides direct college admission guidance..."
+                        value={siteSettings.heroSubtitle || ''}
+                        onChange={(e) => setSiteSettings({ ...siteSettings, heroSubtitle: e.target.value })}
+                        className="w-full p-2.5 border border-slate-300 rounded-xl text-xs text-slate-900 bg-slate-50 focus:bg-white leading-relaxed"
                       />
                     </div>
+                  </div>
+                )}
 
-                    <div>
-                      <label className="block font-bold text-slate-800 mb-1">Meta Keywords (Comma-separated) *</label>
-                      <textarea
-                        rows={2}
-                        required
-                        value={siteSettings.seoKeywords || ''}
-                        onChange={(e) => setSiteSettings({ ...siteSettings, seoKeywords: e.target.value })}
-                        className="w-full p-2.5 border border-slate-300 rounded-xl text-slate-900 bg-slate-50 focus:bg-white leading-relaxed"
-                        placeholder="Education Loan Assistance, Student Credit Card West Bengal, Scholarship Guidance, Career Counselling, Admission Consultancy, MBBS Admission"
-                      />
-                      <p className="text-[10px] text-slate-400 mt-1">These keywords appear as interactive tags in the website footer.</p>
+                {/* 2. Contact Details & Headquarters Management */}
+                {(cmsGroupTab === 'all' || cmsGroupTab === 'branding') && (
+                  <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4">
+                    <div className="flex items-center gap-2 text-slate-900 font-extrabold pb-3 border-b border-slate-100">
+                      <Phone className="w-5 h-5 text-emerald-600" />
+                      <h4 className="text-sm uppercase tracking-wider text-slate-800">2. Contact Details & Office Addresses CMS</h4>
                     </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
                       <div>
-                        <label className="block font-bold text-slate-800 mb-1">Canonical Domain URL</label>
+                        <label className="block font-bold text-slate-800 mb-1">Primary Helpline Phone Number(s) *</label>
                         <input
-                          type="url"
-                          value={siteSettings.canonicalUrl || ''}
-                          onChange={(e) => setSiteSettings({ ...siteSettings, canonicalUrl: e.target.value })}
-                          className="w-full p-2.5 border border-slate-300 rounded-xl text-slate-900 bg-slate-50 focus:bg-white"
-                          placeholder="https://aierf.in"
+                          type="text"
+                          required
+                          value={siteSettings.helplinePhone || ''}
+                          onChange={(e) => setSiteSettings({ ...siteSettings, helplinePhone: e.target.value })}
+                          className="w-full p-2.5 border border-slate-300 rounded-xl font-bold text-slate-900 bg-slate-50 focus:bg-white"
+                          placeholder="+91 81161 31986 / +91 79801 44071"
                         />
                       </div>
 
                       <div>
-                        <label className="block font-bold text-slate-800 mb-1">OpenGraph Share Image URL</label>
+                        <label className="block font-bold text-slate-800 mb-1">Secondary / Direct Phone Number</label>
+                        <input
+                          type="text"
+                          value={siteSettings.secondaryPhone || ''}
+                          onChange={(e) => setSiteSettings({ ...siteSettings, secondaryPhone: e.target.value })}
+                          className="w-full p-2.5 border border-slate-300 rounded-xl font-bold text-slate-900 bg-slate-50 focus:bg-white"
+                          placeholder="+91 79801 44071"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block font-bold text-slate-800 mb-1">Official Helpline Email *</label>
+                        <input
+                          type="email"
+                          required
+                          value={siteSettings.helplineEmail || ''}
+                          onChange={(e) => setSiteSettings({ ...siteSettings, helplineEmail: e.target.value })}
+                          className="w-full p-2.5 border border-slate-300 rounded-xl text-slate-900 bg-slate-50 focus:bg-white"
+                          placeholder="info@aierf.in"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block font-bold text-slate-800 mb-1">Office Hours / Working Schedule *</label>
+                        <input
+                          type="text"
+                          required
+                          value={siteSettings.officeHours || ''}
+                          onChange={(e) => setSiteSettings({ ...siteSettings, officeHours: e.target.value })}
+                          className="w-full p-2.5 border border-slate-300 rounded-xl text-slate-900 bg-slate-50 focus:bg-white"
+                          placeholder="Monday – Saturday: 10:00 AM – 6:00 PM (Sunday: By Appointment)"
+                        />
+                      </div>
+
+                      <div className="md:col-span-2">
+                        <label className="block font-bold text-slate-800 mb-1">Head Office Full Address *</label>
+                        <input
+                          type="text"
+                          required
+                          value={siteSettings.officeAddress || ''}
+                          onChange={(e) => setSiteSettings({ ...siteSettings, officeAddress: e.target.value })}
+                          className="w-full p-2.5 border border-slate-300 rounded-xl text-slate-900 bg-slate-50 focus:bg-white font-medium"
+                          placeholder="Rahana 2 No. More, Amdanga, North 24 Parganas, West Bengal, India - 743221"
+                        />
+                      </div>
+
+                      <div className="md:col-span-2">
+                        <label className="block font-bold text-slate-800 mb-1">Regional Branch Office Address</label>
+                        <input
+                          type="text"
+                          value={siteSettings.regionalBranchAddress || ''}
+                          onChange={(e) => setSiteSettings({ ...siteSettings, regionalBranchAddress: e.target.value })}
+                          className="w-full p-2.5 border border-slate-300 rounded-xl text-slate-900 bg-slate-50 focus:bg-white font-medium"
+                          placeholder="Siliguri Branch Office, Hill Cart Road, Siliguri, West Bengal, India"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Social Media Links */}
+                    <div className="pt-3 border-t border-slate-100">
+                      <h5 className="text-xs font-bold text-slate-700 uppercase mb-3">Official Social Media Profiles</h5>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 text-xs">
+                        <div>
+                          <label className="block font-bold text-slate-700 mb-1">Facebook Page URL</label>
+                          <input
+                            type="url"
+                            value={siteSettings.facebookUrl || ''}
+                            onChange={(e) => setSiteSettings({ ...siteSettings, facebookUrl: e.target.value })}
+                            className="w-full p-2 border border-slate-300 rounded-lg text-slate-900 bg-slate-50"
+                            placeholder="https://facebook.com/..."
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-bold text-slate-700 mb-1">Instagram URL</label>
+                          <input
+                            type="url"
+                            value={siteSettings.instagramUrl || ''}
+                            onChange={(e) => setSiteSettings({ ...siteSettings, instagramUrl: e.target.value })}
+                            className="w-full p-2 border border-slate-300 rounded-lg text-slate-900 bg-slate-50"
+                            placeholder="https://instagram.com/..."
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-bold text-slate-700 mb-1">YouTube Channel URL</label>
+                          <input
+                            type="url"
+                            value={siteSettings.youtubeUrl || ''}
+                            onChange={(e) => setSiteSettings({ ...siteSettings, youtubeUrl: e.target.value })}
+                            className="w-full p-2 border border-slate-300 rounded-lg text-slate-900 bg-slate-50"
+                            placeholder="https://youtube.com/..."
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-bold text-slate-700 mb-1">LinkedIn URL</label>
+                          <input
+                            type="url"
+                            value={siteSettings.linkedinUrl || ''}
+                            onChange={(e) => setSiteSettings({ ...siteSettings, linkedinUrl: e.target.value })}
+                            className="w-full p-2 border border-slate-300 rounded-lg text-slate-900 bg-slate-50"
+                            placeholder="https://linkedin.com/..."
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* 3. Top Bar Notice & Scrolling Marquee */}
+                {(cmsGroupTab === 'all' || cmsGroupTab === 'marquee') && (
+                  <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4">
+                    <div className="flex items-center gap-2 text-slate-900 font-extrabold pb-3 border-b border-slate-100">
+                      <Megaphone className="w-5 h-5 text-amber-500" />
+                      <h4 className="text-sm uppercase tracking-wider text-slate-800">2. Live Header Marquee & Scrolling Notice Bar</h4>
+                    </div>
+
+                    <p className="text-xs text-slate-500">
+                      The announcement text below scrolls continuously from right to left as a news ticker marquee in the top header bar of the portal.
+                    </p>
+
+                    <div className="space-y-4 text-xs">
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                          <label className="block font-bold text-slate-800 mb-1">Top Announcement Marquee Text *</label>
+                          <input
+                            type="text"
+                            required
+                            value={siteSettings.announcementBar || ''}
+                            onChange={(e) => setSiteSettings({ ...siteSettings, announcementBar: e.target.value })}
+                            className="w-full p-2.5 border border-amber-300 rounded-xl text-slate-900 font-bold bg-amber-50/40 focus:bg-white focus:ring-2 focus:ring-amber-500"
+                            placeholder="🚀 Urgent Job Openings & College Admissions Open for 2026 Batch | Contact Career Lift Consultancy"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block font-bold text-slate-800 mb-1">Emergency Seminar / Event Notice</label>
+                          <input
+                            type="text"
+                            value={siteSettings.emergencyNotice || ''}
+                            onChange={(e) => setSiteSettings({ ...siteSettings, emergencyNotice: e.target.value })}
+                            className="w-full p-2.5 border border-slate-300 rounded-xl text-slate-900 bg-slate-50 focus:bg-white"
+                          />
+                        </div>
+                      </div>
+
+                      {/* Marquee Live Preview */}
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-500 mb-1 uppercase tracking-wider">
+                          Live Marquee Motion Preview
+                        </label>
+                        <div className="p-2.5 bg-slate-950 rounded-xl border border-slate-800 text-amber-300 flex items-center gap-3 overflow-hidden shadow-inner">
+                          <span className="bg-amber-500 text-slate-950 text-[9px] font-black uppercase px-2 py-0.5 rounded-full shrink-0">
+                            Live Marquee
+                          </span>
+                          <div className="overflow-hidden w-full relative">
+                            <div className="animate-marquee-scroll text-xs font-bold whitespace-nowrap">
+                              {siteSettings.announcementBar || '🚀 Urgent Job Openings & College Admissions Open for 2026 Session | Contact Career Lift Consultancy'}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* 4. Hero Campus Photo & Theme Accent Palette */}
+                {(cmsGroupTab === 'all' || cmsGroupTab === 'hero') && (
+                  <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4">
+                    <div className="flex items-center gap-2 text-slate-900 font-extrabold pb-3 border-b border-slate-100">
+                      <Palette className="w-5 h-5 text-amber-600" />
+                      <h4 className="text-sm uppercase tracking-wider text-slate-800">3. Campus Photo & Theme Accent Palette</h4>
+                    </div>
+
+                    <div className="space-y-4 text-xs">
+                      <div>
+                        <label className="block font-bold text-slate-800 mb-1">Hero Background Campus Photo URL</label>
                         <input
                           type="url"
-                          value={siteSettings.ogImageUrl || ''}
-                          onChange={(e) => setSiteSettings({ ...siteSettings, ogImageUrl: e.target.value })}
+                          value={siteSettings.heroImageUrl || ''}
+                          onChange={(e) => setSiteSettings({ ...siteSettings, heroImageUrl: e.target.value })}
                           className="w-full p-2.5 border border-slate-300 rounded-xl text-slate-900 bg-slate-50 focus:bg-white"
                           placeholder="https://images.unsplash.com/..."
                         />
+                        {siteSettings.heroImageUrl && (
+                          <div className="mt-2 relative h-32 rounded-xl overflow-hidden border border-slate-200 bg-slate-100">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={siteSettings.heroImageUrl}
+                              alt="Hero Preview"
+                              className="w-full h-full object-cover"
+                            />
+                            <span className="absolute bottom-2 right-2 bg-slate-900/80 text-white text-[10px] px-2 py-0.5 rounded-md backdrop-blur-xs font-semibold">
+                              Photo Preview
+                            </span>
+                          </div>
+                        )}
                       </div>
 
                       <div>
-                        <label className="block font-bold text-slate-800 mb-1">Author / Organization Name</label>
+                        <label className="block font-bold text-slate-800 mb-2">Select Primary Theme Accent</label>
+                        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3">
+                          {[
+                            { id: 'blue', label: 'Trust Blue', class: 'bg-blue-600 text-white' },
+                            { id: 'emerald', label: 'Emerald Green', class: 'bg-emerald-600 text-white' },
+                            { id: 'indigo', label: 'Royal Indigo', class: 'bg-indigo-600 text-white' },
+                            { id: 'amber', label: 'Warm Gold', class: 'bg-amber-500 text-slate-950' },
+                            { id: 'rose', label: 'Crimson Red', class: 'bg-rose-600 text-white' },
+                            { id: 'slate', label: 'Dark Slate', class: 'bg-slate-800 text-white' },
+                          ].map((colorOption) => (
+                            <button
+                              key={colorOption.id}
+                              type="button"
+                              onClick={() => setSiteSettings({ ...siteSettings, primaryAccentColor: colorOption.id as any })}
+                              className={`p-3 rounded-xl border flex flex-col items-center justify-center gap-2 transition-all cursor-pointer ${siteSettings.primaryAccentColor === colorOption.id
+                                ? 'border-blue-600 ring-2 ring-blue-600/30 bg-blue-50/50 font-bold'
+                                : 'border-slate-200 hover:border-slate-300 bg-white'
+                                }`}
+                            >
+                              <div className={`w-6 h-6 rounded-full ${colorOption.class} shadow-xs flex items-center justify-center`}>
+                                {siteSettings.primaryAccentColor === colorOption.id && <Check className="w-3.5 h-3.5" />}
+                              </div>
+                              <span className="text-[11px] text-slate-800 font-semibold">{colorOption.label}</span>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* 5. Separately Grouped All Page Section Headers & Subtitles */}
+                {(cmsGroupTab === 'all' || cmsGroupTab === 'sections') && (
+                  <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-6">
+                    <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+                      <div className="flex items-center gap-2 text-slate-900 font-extrabold">
+                        <LayoutGrid className="w-5 h-5 text-indigo-600" />
+                        <h4 className="text-sm uppercase tracking-wider text-slate-800">
+                          4. All Page Section Headers, Subtitles & Copy Group
+                        </h4>
+                      </div>
+                      <span className="text-[11px] font-bold bg-indigo-50 text-indigo-700 px-3 py-1 rounded-full border border-indigo-200">
+                        7 Page Sections Grouped Together
+                      </span>
+                    </div>
+
+                    <p className="text-xs text-slate-500">
+                      Dynamically edit section titles, headlines, and descriptions for all 7 major content blocks on the website.
+                    </p>
+
+                    <div className="space-y-4">
+                      {/* Section 1: Urgent Job Openings */}
+                      <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-3">
+                        <h5 className="text-xs font-bold text-slate-800 uppercase flex items-center gap-1.5">
+                          <Briefcase className="w-4 h-4 text-emerald-600" />
+                          1. Urgent Job Openings & Placement Section
+                        </h5>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                          <div>
+                            <label className="block font-semibold text-slate-700 mb-1">Section Title</label>
+                            <input
+                              type="text"
+                              value={siteSettings.jobsSectionTitle || ''}
+                              onChange={(e) => setSiteSettings({ ...siteSettings, jobsSectionTitle: e.target.value })}
+                              className="w-full p-2.5 border border-slate-300 rounded-lg text-slate-900 font-bold bg-white focus:ring-2 focus:ring-blue-600"
+                              placeholder="Current Job Openings & Hiring Drives"
+                            />
+                          </div>
+                          <div>
+                            <label className="block font-semibold text-slate-700 mb-1">Subtitle / Sub-headline</label>
+                            <input
+                              type="text"
+                              value={siteSettings.jobsSectionSubtitle || ''}
+                              onChange={(e) => setSiteSettings({ ...siteSettings, jobsSectionSubtitle: e.target.value })}
+                              className="w-full p-2.5 border border-slate-300 rounded-lg text-slate-900 bg-white focus:ring-2 focus:ring-blue-600"
+                              placeholder="Explore verified job opportunities across Healthcare, BPO, IT, Hospitality..."
+                            />
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Section 2: Featured Courses */}
+                      <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-3">
+                        <h5 className="text-xs font-bold text-slate-800 uppercase flex items-center gap-1.5">
+                          <GraduationCap className="w-4 h-4 text-blue-600" />
+                          2. Featured Courses & College Admissions Catalog Section
+                        </h5>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                          <div>
+                            <label className="block font-semibold text-slate-700 mb-1">Section Title</label>
+                            <input
+                              type="text"
+                              value={siteSettings.coursesSectionTitle || ''}
+                              onChange={(e) => setSiteSettings({ ...siteSettings, coursesSectionTitle: e.target.value })}
+                              className="w-full p-2.5 border border-slate-300 rounded-lg text-slate-900 font-bold bg-white focus:ring-2 focus:ring-blue-600"
+                              placeholder="Explore Popular Courses & Direct Admissions"
+                            />
+                          </div>
+                          <div>
+                            <label className="block font-semibold text-slate-700 mb-1">Subtitle / Sub-headline</label>
+                            <input
+                              type="text"
+                              value={siteSettings.coursesSectionSubtitle || ''}
+                              onChange={(e) => setSiteSettings({ ...siteSettings, coursesSectionSubtitle: e.target.value })}
+                              className="w-full p-2.5 border border-slate-300 rounded-lg text-slate-900 bg-white focus:ring-2 focus:ring-blue-600"
+                              placeholder="Comprehensive undergraduate, diploma, and postgraduate courses..."
+                            />
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Section 3: Services & Loans */}
+                      <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-3">
+                        <h5 className="text-xs font-bold text-slate-800 uppercase flex items-center gap-1.5">
+                          <Building className="w-4 h-4 text-amber-600" />
+                          3. Services & Financial Aid / WBSCC Loans Section
+                        </h5>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                          <div>
+                            <label className="block font-semibold text-slate-700 mb-1">Section Title</label>
+                            <input
+                              type="text"
+                              value={siteSettings.servicesSectionTitle || ''}
+                              onChange={(e) => setSiteSettings({ ...siteSettings, servicesSectionTitle: e.target.value })}
+                              className="w-full p-2.5 border border-slate-300 rounded-lg text-slate-900 font-bold bg-white focus:ring-2 focus:ring-blue-600"
+                              placeholder="Our Expert Consultancy Services"
+                            />
+                          </div>
+                          <div>
+                            <label className="block font-semibold text-slate-700 mb-1">Subtitle / Sub-headline</label>
+                            <input
+                              type="text"
+                              value={siteSettings.servicesSectionSubtitle || ''}
+                              onChange={(e) => setSiteSettings({ ...siteSettings, servicesSectionSubtitle: e.target.value })}
+                              className="w-full p-2.5 border border-slate-300 rounded-lg text-slate-900 bg-white focus:ring-2 focus:ring-blue-600"
+                              placeholder="From direct college admission guidance to educational loans..."
+                            />
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Section 4: Why Choose Us */}
+                      <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-3">
+                        <h5 className="text-xs font-bold text-slate-800 uppercase flex items-center gap-1.5">
+                          <ShieldCheck className="w-4 h-4 text-indigo-600" />
+                          4. Why Choose Us Section
+                        </h5>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                          <div>
+                            <label className="block font-semibold text-slate-700 mb-1">Section Title</label>
+                            <input
+                              type="text"
+                              value={siteSettings.whyTrustSectionTitle || ''}
+                              onChange={(e) => setSiteSettings({ ...siteSettings, whyTrustSectionTitle: e.target.value })}
+                              className="w-full p-2.5 border border-slate-300 rounded-lg text-slate-900 font-bold bg-white focus:ring-2 focus:ring-blue-600"
+                              placeholder="Why Choose Career Lift Consultancy?"
+                            />
+                          </div>
+                          <div>
+                            <label className="block font-semibold text-slate-700 mb-1">Subtitle / Sub-headline</label>
+                            <input
+                              type="text"
+                              value={siteSettings.whyTrustSectionSubtitle || ''}
+                              onChange={(e) => setSiteSettings({ ...siteSettings, whyTrustSectionSubtitle: e.target.value })}
+                              className="w-full p-2.5 border border-slate-300 rounded-lg text-slate-900 bg-white focus:ring-2 focus:ring-blue-600"
+                              placeholder="We provide transparent, student-first educational guidance..."
+                            />
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Section 5: Process Steps */}
+                      <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-3">
+                        <h5 className="text-xs font-bold text-slate-800 uppercase flex items-center gap-1.5">
+                          <UserCheck className="w-4 h-4 text-rose-600" />
+                          5. Four Step Guidance Process Section
+                        </h5>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                          <div>
+                            <label className="block font-semibold text-slate-700 mb-1">Section Title</label>
+                            <input
+                              type="text"
+                              value={siteSettings.processSectionTitle || ''}
+                              onChange={(e) => setSiteSettings({ ...siteSettings, processSectionTitle: e.target.value })}
+                              className="w-full p-2.5 border border-slate-300 rounded-lg text-slate-900 font-bold bg-white focus:ring-2 focus:ring-blue-600"
+                              placeholder="Four Simple Steps to Academic & Career Success"
+                            />
+                          </div>
+                          <div>
+                            <label className="block font-semibold text-slate-700 mb-1">Subtitle / Sub-headline</label>
+                            <input
+                              type="text"
+                              value={siteSettings.processSectionSubtitle || ''}
+                              onChange={(e) => setSiteSettings({ ...siteSettings, processSectionSubtitle: e.target.value })}
+                              className="w-full p-2.5 border border-slate-300 rounded-lg text-slate-900 bg-white focus:ring-2 focus:ring-blue-600"
+                              placeholder="We guide you smoothly from career discovery..."
+                            />
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Section 6: About Us */}
+                      <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-3">
+                        <h5 className="text-xs font-bold text-slate-800 uppercase flex items-center gap-1.5">
+                          <Building className="w-4 h-4 text-emerald-600" />
+                          6. About Us Vision Section
+                        </h5>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                          <div>
+                            <label className="block font-semibold text-slate-700 mb-1">Section Title</label>
+                            <input
+                              type="text"
+                              value={siteSettings.aboutSectionTitle || ''}
+                              onChange={(e) => setSiteSettings({ ...siteSettings, aboutSectionTitle: e.target.value })}
+                              className="w-full p-2.5 border border-slate-300 rounded-lg text-slate-900 font-bold bg-white focus:ring-2 focus:ring-blue-600"
+                              placeholder="About Career Lift Consultancy"
+                            />
+                          </div>
+                          <div>
+                            <label className="block font-semibold text-slate-700 mb-1">Subtitle / Sub-headline</label>
+                            <input
+                              type="text"
+                              value={siteSettings.aboutSectionSubtitle || ''}
+                              onChange={(e) => setSiteSettings({ ...siteSettings, aboutSectionSubtitle: e.target.value })}
+                              className="w-full p-2.5 border border-slate-300 rounded-lg text-slate-900 bg-white focus:ring-2 focus:ring-blue-600"
+                              placeholder="Your trusted partner in educational admissions..."
+                            />
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Section 7: Contact Us */}
+                      <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-3">
+                        <h5 className="text-xs font-bold text-slate-800 uppercase flex items-center gap-1.5">
+                          <Mail className="w-4 h-4 text-blue-600" />
+                          7. Contact Us Query Form Section
+                        </h5>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                          <div>
+                            <label className="block font-semibold text-slate-700 mb-1">Section Title</label>
+                            <input
+                              type="text"
+                              value={siteSettings.contactSectionTitle || ''}
+                              onChange={(e) => setSiteSettings({ ...siteSettings, contactSectionTitle: e.target.value })}
+                              className="w-full p-2.5 border border-slate-300 rounded-lg text-slate-900 font-bold bg-white focus:ring-2 focus:ring-blue-600"
+                              placeholder="Send Us Your Educational Query"
+                            />
+                          </div>
+                          <div>
+                            <label className="block font-semibold text-slate-700 mb-1">Subtitle / Sub-headline</label>
+                            <input
+                              type="text"
+                              value={siteSettings.contactSectionSubtitle || ''}
+                              onChange={(e) => setSiteSettings({ ...siteSettings, contactSectionSubtitle: e.target.value })}
+                              className="w-full p-2.5 border border-slate-300 rounded-lg text-slate-900 bg-white focus:ring-2 focus:ring-blue-600"
+                              placeholder="Fill in your details below and our senior counsellors..."
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* 6. WhatsApp Floating Student Support Widget */}
+                {(cmsGroupTab === 'all' || cmsGroupTab === 'whatsapp') && (
+                  <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+                      <div className="flex items-center gap-2 text-slate-900 font-extrabold">
+                        <MessageCircle className="w-5 h-5 text-emerald-600" />
+                        <h4 className="text-sm uppercase tracking-wider text-slate-800">5. Floating WhatsApp Chat Support Widget</h4>
+                      </div>
+
+                      <label className="relative inline-flex items-center cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={siteSettings.whatsappEnabled !== false}
+                          onChange={(e) => setSiteSettings({ ...siteSettings, whatsappEnabled: e.target.checked })}
+                          className="sr-only peer"
+                        />
+                        <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600"></div>
+                        <span className="ml-2.5 text-xs font-extrabold text-slate-700">
+                          {siteSettings.whatsappEnabled !== false ? 'WIDGET ACTIVE' : 'WIDGET HIDDEN'}
+                        </span>
+                      </label>
+                    </div>
+
+                    <p className="text-xs text-slate-500">
+                      Configure the direct WhatsApp button displayed at the bottom right of the website for student admission counseling inquiries.
+                    </p>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+                      <div>
+                        <label className="block font-bold text-slate-800 mb-1">WhatsApp Support Number (with country code) *</label>
                         <input
                           type="text"
-                          value={siteSettings.seoAuthor || ''}
-                          onChange={(e) => setSiteSettings({ ...siteSettings, seoAuthor: e.target.value })}
+                          required
+                          value={siteSettings.whatsappNumber || ''}
+                          onChange={(e) => setSiteSettings({ ...siteSettings, whatsappNumber: e.target.value })}
+                          placeholder="+918116131986"
+                          className="w-full p-2.5 border border-slate-300 rounded-xl font-bold text-slate-900 bg-slate-50 focus:bg-white"
+                        />
+                        <p className="text-[10px] text-slate-400 mt-1">E.g., +91 81161 31986 or 918116131986</p>
+                      </div>
+
+                      <div>
+                        <label className="block font-bold text-slate-800 mb-1">Support Agent Display Name *</label>
+                        <input
+                          type="text"
+                          required
+                          value={siteSettings.whatsappSupportAgentName || ''}
+                          onChange={(e) => setSiteSettings({ ...siteSettings, whatsappSupportAgentName: e.target.value })}
+                          placeholder="Admission Guidance Desk"
+                          className="w-full p-2.5 border border-slate-300 rounded-xl font-bold text-slate-900 bg-slate-50 focus:bg-white"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block font-bold text-slate-800 mb-1">Agent Designation / Subtitle</label>
+                        <input
+                          type="text"
+                          value={siteSettings.whatsappSupportAgentRole || ''}
+                          onChange={(e) => setSiteSettings({ ...siteSettings, whatsappSupportAgentRole: e.target.value })}
+                          placeholder="Senior Career & Loan Counsellor"
                           className="w-full p-2.5 border border-slate-300 rounded-xl text-slate-900 bg-slate-50 focus:bg-white"
-                          placeholder="Angel Institute of Educational Research & Foundation"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block font-bold text-slate-800 mb-1">Default Pre-filled WhatsApp Chat Message</label>
+                        <input
+                          type="text"
+                          value={siteSettings.whatsappDefaultMessage || ''}
+                          onChange={(e) => setSiteSettings({ ...siteSettings, whatsappDefaultMessage: e.target.value })}
+                          placeholder="Hello Career Lift Consultancy! I need career counselling & course fee details."
+                          className="w-full p-2.5 border border-slate-300 rounded-xl text-slate-900 bg-slate-50 focus:bg-white"
                         />
                       </div>
                     </div>
                   </div>
-                </div>
+                )}
 
-                {/* 4. Top Bar Notice & Emergency Helpline */}
-                <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4">
-                  <div className="flex items-center gap-2 text-slate-900 font-extrabold pb-3 border-b border-slate-100">
-                    <Globe className="w-5 h-5 text-emerald-700" />
-                    <h4 className="text-sm uppercase tracking-wider text-slate-800">4. Announcement Bar & Emergency Notice</h4>
-                  </div>
-
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-                    <div>
-                      <label className="block font-bold text-slate-800 mb-1">Top Announcement Notice *</label>
-                      <input
-                        type="text"
-                        required
-                        value={siteSettings.announcementBar || ''}
-                        onChange={(e) => setSiteSettings({ ...siteSettings, announcementBar: e.target.value })}
-                        className="w-full p-2.5 border border-slate-300 rounded-xl text-slate-900 bg-slate-50 focus:bg-white"
-                      />
+                {/* 7. SEO & Search Engine Optimization Management */}
+                {(cmsGroupTab === 'all' || cmsGroupTab === 'seo') && (
+                  <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4">
+                    <div className="flex items-center gap-2 text-slate-900 font-extrabold pb-3 border-b border-slate-100">
+                      <Globe className="w-5 h-5 text-indigo-700" />
+                      <h4 className="text-sm uppercase tracking-wider text-slate-800">6. Search Engine Optimization (SEO) Management CMS</h4>
                     </div>
 
-                    <div>
-                      <label className="block font-bold text-slate-800 mb-1">Emergency Seminar / Event Notice</label>
-                      <input
-                        type="text"
-                        value={siteSettings.emergencyNotice || ''}
-                        onChange={(e) => setSiteSettings({ ...siteSettings, emergencyNotice: e.target.value })}
-                        className="w-full p-2.5 border border-slate-300 rounded-xl text-slate-900 bg-slate-50 focus:bg-white"
-                      />
-                    </div>
-                  </div>
-                </div>
+                    <p className="text-xs text-slate-500">
+                      Configure meta title, description, and search keywords for higher visibility on Google, Bing, and social sharing previews.
+                    </p>
 
-                {/* 5. Hero Campus Photo & Theme Accent Palette */}
-                <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4">
-                  <div className="flex items-center gap-2 text-slate-900 font-extrabold pb-3 border-b border-slate-100">
-                    <Palette className="w-5 h-5 text-amber-600" />
-                    <h4 className="text-sm uppercase tracking-wider text-slate-800">5. Campus Photo & Theme Accent Palette</h4>
-                  </div>
+                    <div className="space-y-4 text-xs">
+                      <div>
+                        <label className="block font-bold text-slate-800 mb-1">Meta Title Tag (&lt;title&gt;) *</label>
+                        <input
+                          type="text"
+                          required
+                          value={siteSettings.seoTitle || ''}
+                          onChange={(e) => setSiteSettings({ ...siteSettings, seoTitle: e.target.value })}
+                          className="w-full p-2.5 border border-slate-300 rounded-xl font-bold text-slate-900 bg-slate-50 focus:bg-white"
+                          placeholder="Career Lift Consultancy | Higher Education Admissions & Job Placements"
+                        />
+                      </div>
 
-                  <div className="space-y-4 text-xs">
-                    <div>
-                      <label className="block font-bold text-slate-800 mb-1">Hero Background Campus Photo URL</label>
-                      <input
-                        type="url"
-                        value={siteSettings.heroImageUrl || ''}
-                        onChange={(e) => setSiteSettings({ ...siteSettings, heroImageUrl: e.target.value })}
-                        className="w-full p-2.5 border border-slate-300 rounded-xl text-slate-900 bg-slate-50 focus:bg-white"
-                        placeholder="https://images.unsplash.com/..."
-                      />
-                      {siteSettings.heroImageUrl && (
-                        <div className="mt-2 relative h-32 rounded-xl overflow-hidden border border-slate-200 bg-slate-100">
-                          <img 
-                            src={siteSettings.heroImageUrl} 
-                            alt="Hero Preview" 
-                            className="w-full h-full object-cover"
+                      <div>
+                        <label className="block font-bold text-slate-800 mb-1">Meta Description Tag *</label>
+                        <textarea
+                          rows={3}
+                          required
+                          value={siteSettings.seoDescription || ''}
+                          onChange={(e) => setSiteSettings({ ...siteSettings, seoDescription: e.target.value })}
+                          className="w-full p-2.5 border border-slate-300 rounded-xl text-slate-900 bg-slate-50 focus:bg-white leading-relaxed"
+                          placeholder="Leading recruitment placement & educational consultancy firm dedicated to empowering job seekers with top career opportunities..."
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block font-bold text-slate-800 mb-1">Meta Keywords (Comma Separated) *</label>
+                        <textarea
+                          rows={2}
+                          required
+                          value={siteSettings.seoKeywords || ''}
+                          onChange={(e) => setSiteSettings({ ...siteSettings, seoKeywords: e.target.value })}
+                          className="w-full p-2.5 border border-slate-300 rounded-xl text-slate-900 bg-slate-50 focus:bg-white"
+                          placeholder="Career Lift Consultancy, Job Placement Kolkata, Urgent Jobs West Bengal..."
+                        />
+                      </div>
+
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                          <label className="block font-bold text-slate-800 mb-1">OpenGraph Social Banner Image URL</label>
+                          <input
+                            type="url"
+                            value={siteSettings.ogImageUrl || ''}
+                            onChange={(e) => setSiteSettings({ ...siteSettings, ogImageUrl: e.target.value })}
+                            className="w-full p-2.5 border border-slate-300 rounded-xl text-slate-900 bg-slate-50 focus:bg-white"
+                            placeholder="https://aierf.in/og-image.jpg"
                           />
-                          <span className="absolute bottom-2 right-2 bg-slate-900/80 text-white text-[10px] px-2 py-0.5 rounded-md backdrop-blur-xs font-semibold">
-                            Photo Preview
-                          </span>
                         </div>
-                      )}
-                    </div>
 
-                    <div>
-                      <label className="block font-bold text-slate-800 mb-2">Select Primary Theme Accent</label>
-                      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3">
-                        {[
-                          { id: 'blue', label: 'Trust Blue', class: 'bg-blue-600 text-white' },
-                          { id: 'emerald', label: 'Emerald Green', class: 'bg-emerald-600 text-white' },
-                          { id: 'indigo', label: 'Royal Indigo', class: 'bg-indigo-600 text-white' },
-                          { id: 'amber', label: 'Warm Gold', class: 'bg-amber-500 text-slate-950' },
-                          { id: 'rose', label: 'Crimson Red', class: 'bg-rose-600 text-white' },
-                          { id: 'slate', label: 'Dark Slate', class: 'bg-slate-800 text-white' },
-                        ].map((colorOption) => (
-                          <button
-                            key={colorOption.id}
-                            type="button"
-                            onClick={() => setSiteSettings({ ...siteSettings, primaryAccentColor: colorOption.id as any })}
-                            className={`p-3 rounded-xl border flex flex-col items-center justify-center gap-2 transition-all ${
-                              siteSettings.primaryAccentColor === colorOption.id
-                                ? 'border-blue-600 ring-2 ring-blue-600/30 bg-blue-50/50 font-bold'
-                                : 'border-slate-200 hover:border-slate-300 bg-white'
-                            }`}
-                          >
-                            <div className={`w-6 h-6 rounded-full ${colorOption.class} shadow-xs flex items-center justify-center`}>
-                              {siteSettings.primaryAccentColor === colorOption.id && <Check className="w-3.5 h-3.5" />}
-                            </div>
-                            <span className="text-[11px] text-slate-800 font-semibold">{colorOption.label}</span>
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* 6. WhatsApp Floating Student Support Widget */}
-                <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
-                    <div className="flex items-center gap-2 text-slate-900 font-extrabold">
-                      <MessageCircle className="w-5 h-5 text-emerald-600" />
-                      <h4 className="text-sm uppercase tracking-wider text-slate-800">6. Floating WhatsApp Chat Support Widget</h4>
-                    </div>
-
-                    <label className="relative inline-flex items-center cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={siteSettings.whatsappEnabled !== false}
-                        onChange={(e) => setSiteSettings({ ...siteSettings, whatsappEnabled: e.target.checked })}
-                        className="sr-only peer"
-                      />
-                      <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600"></div>
-                      <span className="ml-2.5 text-xs font-extrabold text-slate-700">
-                        {siteSettings.whatsappEnabled !== false ? 'WIDGET ACTIVE' : 'WIDGET HIDDEN'}
-                      </span>
-                    </label>
-                  </div>
-
-                  <p className="text-xs text-slate-500">
-                    Configure the direct WhatsApp button displayed at the bottom right of the website for student admission counseling inquiries.
-                  </p>
-
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-                    <div>
-                      <label className="block font-bold text-slate-800 mb-1">WhatsApp Support Number (with country code) *</label>
-                      <input
-                        type="text"
-                        required
-                        value={siteSettings.whatsappNumber || ''}
-                        onChange={(e) => setSiteSettings({ ...siteSettings, whatsappNumber: e.target.value })}
-                        placeholder="+918116131986"
-                        className="w-full p-2.5 border border-slate-300 rounded-xl font-bold text-slate-900 bg-slate-50 focus:bg-white"
-                      />
-                      <p className="text-[10px] text-slate-400 mt-1">E.g., +91 81161 31986 or 918116131986</p>
-                    </div>
-
-                    <div>
-                      <label className="block font-bold text-slate-800 mb-1">Support Agent Display Name *</label>
-                      <input
-                        type="text"
-                        required
-                        value={siteSettings.whatsappSupportAgentName || ''}
-                        onChange={(e) => setSiteSettings({ ...siteSettings, whatsappSupportAgentName: e.target.value })}
-                        placeholder="AIERF Admission Desk"
-                        className="w-full p-2.5 border border-slate-300 rounded-xl font-bold text-slate-900 bg-slate-50 focus:bg-white"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block font-bold text-slate-800 mb-1">Support Agent Role / Title *</label>
-                      <input
-                        type="text"
-                        required
-                        value={siteSettings.whatsappSupportAgentRole || ''}
-                        onChange={(e) => setSiteSettings({ ...siteSettings, whatsappSupportAgentRole: e.target.value })}
-                        placeholder="Senior Student Counsellor"
-                        className="w-full p-2.5 border border-slate-300 rounded-xl text-slate-900 bg-slate-50 focus:bg-white"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block font-bold text-slate-800 mb-1">Default WhatsApp Preset Message *</label>
-                      <input
-                        type="text"
-                        required
-                        value={siteSettings.whatsappDefaultMessage || ''}
-                        onChange={(e) => setSiteSettings({ ...siteSettings, whatsappDefaultMessage: e.target.value })}
-                        placeholder="Hello Angel Institute! I need counselling regarding college admissions..."
-                        className="w-full p-2.5 border border-slate-300 rounded-xl text-slate-900 bg-slate-50 focus:bg-white"
-                      />
-                    </div>
-                  </div>
-
-                  {/* Live Interactive Preview Card inside Admin Panel */}
-                  <div className="mt-3 p-4 bg-slate-50 border border-slate-200 rounded-2xl">
-                    <div className="flex items-center justify-between mb-2">
-                      <span className="text-[11px] font-extrabold uppercase text-slate-500 tracking-wider">Live WhatsApp Widget Card Preview</span>
-                      <span className="text-[10px] font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">
-                        {siteSettings.whatsappEnabled !== false ? 'Enabled on Site' : 'Disabled on Site'}
-                      </span>
-                    </div>
-                    <div className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs flex flex-wrap items-center justify-between gap-3 max-w-lg">
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center font-black">
-                          <MessageCircle className="w-5 h-5" />
-                        </div>
                         <div>
-                          <h5 className="text-xs font-black text-slate-900">{siteSettings.whatsappSupportAgentName || 'AIERF Admission Desk'}</h5>
-                          <p className="text-[10px] text-slate-500 font-semibold">{siteSettings.whatsappSupportAgentRole || 'Senior Counsellor'}</p>
-                          <p className="text-[10px] text-emerald-600 font-bold mt-0.5">Number: {siteSettings.whatsappNumber || 'Not configured'}</p>
+                          <label className="block font-bold text-slate-800 mb-1">Canonical Web URL</label>
+                          <input
+                            type="url"
+                            value={siteSettings.canonicalUrl || ''}
+                            onChange={(e) => setSiteSettings({ ...siteSettings, canonicalUrl: e.target.value })}
+                            className="w-full p-2.5 border border-slate-300 rounded-xl text-slate-900 bg-slate-50 focus:bg-white"
+                            placeholder="https://aierf.in"
+                          />
                         </div>
                       </div>
-                      <a
-                        href={`https://wa.me/${(siteSettings.whatsappNumber || '').replace(/[^0-9]/g, '')}?text=${encodeURIComponent(siteSettings.whatsappDefaultMessage || '')}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-[10px] font-bold bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1"
-                      >
-                        <span>Test Chat</span> →
-                      </a>
                     </div>
                   </div>
-                </div>
-
-                {/* 7. Global Appearance Theme Mode (Light / Dark Mode) */}
-                <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4">
-                  <div className="flex items-center gap-2 text-slate-900 font-extrabold pb-3 border-b border-slate-100">
-                    <Palette className="w-5 h-5 text-indigo-600" />
-                    <h4 className="text-sm uppercase tracking-wider text-slate-800">7. Global Appearance Theme (Light / Dark Mode)</h4>
-                  </div>
-
-                  <p className="text-xs text-slate-500">
-                    Set the default display theme mode for all students and visitors. Changes persist instantly across sessions.
-                  </p>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
-                    <button
-                      type="button"
-                      onClick={() => setSiteSettings({ ...siteSettings, themeMode: 'light' })}
-                      className={`p-4 rounded-2xl border-2 text-left flex items-center justify-between transition-all ${
-                        (siteSettings.themeMode || 'light') === 'light'
-                          ? 'border-blue-600 bg-blue-50/70 shadow-xs ring-2 ring-blue-500/20'
-                          : 'border-slate-200 hover:border-slate-300 bg-white'
-                      }`}
-                    >
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center font-bold">
-                          <Sun className="w-5 h-5" />
-                        </div>
-                        <div>
-                          <h5 className="text-xs font-extrabold text-slate-900">Light Mode</h5>
-                          <p className="text-[10px] text-slate-500">Clean, high-contrast bright theme</p>
-                        </div>
-                      </div>
-                      {(siteSettings.themeMode || 'light') === 'light' && (
-                        <CheckCircle className="w-5 h-5 text-blue-600 shrink-0" />
-                      )}
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setSiteSettings({ ...siteSettings, themeMode: 'dark' })}
-                      className={`p-4 rounded-2xl border-2 text-left flex items-center justify-between transition-all ${
-                        siteSettings.themeMode === 'dark'
-                          ? 'border-indigo-600 bg-slate-900 text-white shadow-xs ring-2 ring-indigo-500/30'
-                          : 'border-slate-200 hover:border-slate-300 bg-white'
-                      }`}
-                    >
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-xl bg-slate-800 text-amber-300 flex items-center justify-center font-bold">
-                          <Moon className="w-5 h-5" />
-                        </div>
-                        <div>
-                          <h5 className={`text-xs font-extrabold ${siteSettings.themeMode === 'dark' ? 'text-white' : 'text-slate-900'}`}>
-                            Dark Mode
-                          </h5>
-                          <p className={`text-[10px] ${siteSettings.themeMode === 'dark' ? 'text-slate-400' : 'text-slate-500'}`}>
-                            Eye-friendly dark aesthetic
-                          </p>
-                        </div>
-                      </div>
-                      {siteSettings.themeMode === 'dark' && (
-                        <CheckCircle className="w-5 h-5 text-amber-400 shrink-0" />
-                      )}
-                    </button>
-                  </div>
-                </div>
+                )}
 
                 {/* Save CMS Form Submit Button */}
                 <div className="flex items-center justify-end gap-3 pt-2">
                   <button
                     type="submit"
-                    className="bg-blue-700 hover:bg-blue-800 text-white text-sm font-extrabold px-6 py-3 rounded-xl shadow-md hover:shadow-lg transition-all flex items-center gap-2"
+                    className="bg-blue-700 hover:bg-blue-800 text-white text-sm font-extrabold px-6 py-3 rounded-xl shadow-md hover:shadow-lg transition-all flex items-center gap-2 cursor-pointer"
                   >
                     <CheckCircle className="w-4 h-4" />
                     <span>Publish CMS & Content Updates</span>
@@ -2157,6 +2595,194 @@ export default function AdminPanel({ isOpen, onClose, onDataChanged }: AdminPane
                 </div>
 
               </form>
+            </div>
+          )}
+
+          {/* Job Openings Management Tab */}
+          {activeTab === 'jobs' && (
+            <div className="space-y-6">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-slate-200 shadow-xs">
+                <div>
+                  <h3 className="text-base font-extrabold text-slate-900 flex items-center gap-2">
+                    <Briefcase className="w-5 h-5 text-amber-500" />
+                    Career Lift Consultancy  ({jobs.length})
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-1">
+                    Manage active job vacancies, urgent hiring badges, employer names, salary ranges, and candidate requirements.
+                  </p>
+                </div>
+                <button
+                  onClick={() => handleOpenJobModal()}
+                  className="bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold px-4 py-2.5 rounded-xl flex items-center gap-2 shrink-0 transition-colors shadow-xs"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>Post New Job Opening</span>
+                </button>
+              </div>
+
+              {/* Jobs Table */}
+              <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs text-slate-700">
+                    <thead className="bg-slate-900 text-white uppercase text-[10px] tracking-wider font-extrabold">
+                      <tr>
+                        <th className="p-3.5">Job Title & Employer</th>
+                        <th className="p-3.5">Category</th>
+                        <th className="p-3.5">Location</th>
+                        <th className="p-3.5">Salary Range</th>
+                        <th className="p-3.5">Status</th>
+                        <th className="p-3.5 text-right">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-200">
+                      {jobs.map((job) => (
+                        <tr key={job.id} className="hover:bg-slate-50 transition-colors">
+                          <td className="p-3.5 font-bold text-slate-900">
+                            <div className="flex items-center gap-2">
+                              <span>{job.title}</span>
+                              {job.isUrgent && (
+                                <span className="bg-rose-100 text-rose-700 border border-rose-200 text-[9px] font-extrabold px-2 py-0.5 rounded-full">
+                                  URGENT
+                                </span>
+                              )}
+                            </div>
+                            <span className="text-[11px] text-slate-500 font-medium block mt-0.5">{job.companyName}</span>
+                          </td>
+                          <td className="p-3.5 font-semibold text-blue-700">{job.category}</td>
+                          <td className="p-3.5">{job.location}</td>
+                          <td className="p-3.5 font-bold text-amber-700">{job.salaryRange}</td>
+                          <td className="p-3.5">
+                            <button
+                              onClick={() => handleToggleJobActive(job.id)}
+                              className={`px-2.5 py-1 rounded-full text-[10px] font-extrabold ${job.isActive
+                                ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
+                                : 'bg-slate-200 text-slate-600 border border-slate-300'
+                                }`}
+                            >
+                              {job.isActive ? 'Active (Live)' : 'Hidden'}
+                            </button>
+                          </td>
+                          <td className="p-3.5 text-right space-x-2">
+                            <button
+                              onClick={() => handleOpenJobModal(job)}
+                              className="p-1.5 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 transition-colors"
+                              title="Edit Job Posting"
+                            >
+                              <Edit className="w-4 h-4" />
+                            </button>
+                            <button
+                              onClick={() => handleDeleteJob(job.id)}
+                              className="p-1.5 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 transition-colors"
+                              title="Delete Job Posting"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Category & Stream Manager Tab */}
+          {activeTab === 'categories' && (
+            <div className="space-y-6">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-slate-200 shadow-xs">
+                <div>
+                  <h3 className="text-base font-extrabold text-slate-900 flex items-center gap-2">
+                    <Tag className="w-5 h-5 text-emerald-600" />
+                    Dynamic Category Management
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-1">
+                    Define and manage generic or specialized categories used for classifying Course Admissions & Job Openings across the portal.
+                  </p>
+                </div>
+                <button
+                  onClick={() => handleOpenCategoryModal()}
+                  className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-4 py-2.5 rounded-xl flex items-center gap-2 shrink-0 transition-colors shadow-xs"
+                >
+                  <PlusCircle className="w-4 h-4" />
+                  <span>Add New Category</span>
+                </button>
+              </div>
+
+              {/* Categories Grid Table */}
+              <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="bg-slate-100 text-slate-700 font-bold border-b border-slate-200">
+                        <th className="p-3.5">Category Name</th>
+                        <th className="p-3.5">Target Scope</th>
+                        <th className="p-3.5">Description</th>
+                        <th className="p-3.5">Usage</th>
+                        <th className="p-3.5 text-right">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {categories.map((cat) => {
+                        const coursesCount = courses.filter(c => c.category?.toLowerCase() === cat.name.toLowerCase()).length;
+                        const jobsCount = jobs.filter(j => j.category?.toLowerCase() === cat.name.toLowerCase()).length;
+
+                        return (
+                          <tr key={cat.id} className="hover:bg-slate-50/80 transition-colors">
+                            <td className="p-3.5 font-extrabold text-slate-900">
+                              <div className="flex items-center gap-2">
+                                <div className="w-7 h-7 rounded-lg bg-emerald-100 text-emerald-800 font-bold flex items-center justify-center text-xs border border-emerald-200">
+                                  <Tag className="w-3.5 h-3.5" />
+                                </div>
+                                <span>{cat.name}</span>
+                              </div>
+                            </td>
+                            <td className="p-3.5">
+                              <span className={`px-2.5 py-1 rounded-md text-[11px] font-bold border ${cat.type === 'Course'
+                                ? 'bg-blue-50 text-blue-800 border-blue-200'
+                                : cat.type === 'Job'
+                                  ? 'bg-amber-50 text-amber-800 border-amber-200'
+                                  : 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                                }`}>
+                                {cat.type === 'General' ? 'Courses & Jobs (General)' : `${cat.type} Only`}
+                              </span>
+                            </td>
+                            <td className="p-3.5 text-slate-600 max-w-xs truncate">
+                              {cat.description || '—'}
+                            </td>
+                            <td className="p-3.5">
+                              <div className="flex items-center gap-2 text-[11px]">
+                                <span className="bg-slate-100 px-2 py-0.5 rounded-md font-semibold text-slate-700">
+                                  {coursesCount} Courses
+                                </span>
+                                <span className="bg-slate-100 px-2 py-0.5 rounded-md font-semibold text-slate-700">
+                                  {jobsCount} Jobs
+                                </span>
+                              </div>
+                            </td>
+                            <td className="p-3.5 text-right space-x-2">
+                              <button
+                                onClick={() => handleOpenCategoryModal(cat)}
+                                className="p-1.5 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 transition-colors"
+                                title="Edit Category"
+                              >
+                                <Edit className="w-4 h-4" />
+                              </button>
+                              <button
+                                onClick={() => handleDeleteCategory(cat.id)}
+                                className="p-1.5 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 transition-colors"
+                                title="Delete Category"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
             </div>
           )}
 
@@ -2287,11 +2913,10 @@ export default function AdminPanel({ isOpen, onClose, onDataChanged }: AdminPane
 
                 {passwordMsg && (
                   <div
-                    className={`text-xs p-3 rounded-xl border font-medium ${
-                      passwordMsg.type === 'success'
-                        ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                        : 'bg-rose-50 text-rose-800 border-rose-200'
-                    }`}
+                    className={`text-xs p-3 rounded-xl border font-medium ${passwordMsg.type === 'success'
+                      ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                      : 'bg-rose-50 text-rose-800 border-rose-200'
+                      }`}
                   >
                     {passwordMsg.text}
                   </div>
@@ -2381,9 +3006,8 @@ export default function AdminPanel({ isOpen, onClose, onDataChanged }: AdminPane
 
                 {/* Migration Feedback Banner */}
                 {migrationMsg && (
-                  <div className={`p-3.5 rounded-xl text-xs font-bold flex items-center gap-2 border ${
-                    migrationMsg.type === 'success' ? 'bg-emerald-50 text-emerald-900 border-emerald-300' : 'bg-amber-50 text-amber-900 border-amber-300'
-                  }`}>
+                  <div className={`p-3.5 rounded-xl text-xs font-bold flex items-center gap-2 border ${migrationMsg.type === 'success' ? 'bg-emerald-50 text-emerald-900 border-emerald-300' : 'bg-amber-50 text-amber-900 border-amber-300'
+                    }`}>
                     <CheckCircle className="w-4 h-4 shrink-0" />
                     <span>{migrationMsg.text}</span>
                   </div>
@@ -2493,22 +3117,23 @@ export default function AdminPanel({ isOpen, onClose, onDataChanged }: AdminPane
 
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="block font-bold text-slate-800 mb-1">Category</label>
+                  <label className="block font-bold text-slate-800 mb-1">Category *</label>
                   <select
                     value={courseForm.category}
                     onChange={(e) => setCourseForm({ ...courseForm, category: e.target.value })}
-                    className="w-full p-2 border border-slate-300 rounded-lg text-slate-900"
+                    className="w-full p-2 border border-slate-300 rounded-lg text-slate-900 font-medium"
                   >
-                    <option value="Medical">Medical</option>
-                    <option value="Nursing">Nursing</option>
-                    <option value="Engineering">Engineering</option>
-                    <option value="Pharmacy">Pharmacy</option>
-                    <option value="Management">Management</option>
-                    <option value="Law">Law</option>
-                    <option value="Paramedical">Paramedical</option>
-                    <option value="IT">IT</option>
-                    <option value="Science">Science</option>
-                    <option value="Commerce">Commerce</option>
+                    {categories
+                      .filter((c) => c.type === 'Course' || c.type === 'General')
+                      .map((cat) => (
+                        <option key={cat.id} value={cat.name}>
+                          {cat.name} ({cat.type})
+                        </option>
+                      ))}
+                    {/* Fallback option if custom category exists */}
+                    {!categories.some((c) => c.name === courseForm.category) && courseForm.category && (
+                      <option value={courseForm.category}>{courseForm.category}</option>
+                    )}
                   </select>
                 </div>
 
@@ -2570,6 +3195,174 @@ export default function AdminPanel({ isOpen, onClose, onDataChanged }: AdminPane
                   className="px-4 py-2 bg-blue-700 text-white rounded-lg font-bold"
                 >
                   Save Course
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Add / Edit Job Opening Modal */}
+      {showJobModal && (
+        <div className="fixed inset-0 z-60 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white w-full max-w-lg rounded-2xl p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b pb-3">
+              <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+                <Briefcase className="w-4 h-4 text-amber-500" />
+                <span>{editingJob ? 'Edit Job Posting' : 'Post New Job Vacancy'}</span>
+              </h3>
+              <button onClick={() => setShowJobModal(false)} className="text-slate-400 hover:text-slate-600">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveJob} className="space-y-3 text-xs">
+              <div>
+                <label className="block font-bold text-slate-800 mb-1">Job Title *</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. Registered Staff Nurse (GNM / B.Sc)"
+                  value={jobForm.title}
+                  onChange={(e) => setJobForm({ ...jobForm, title: e.target.value })}
+                  className="w-full p-2.5 border border-slate-300 rounded-lg text-slate-900"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block font-bold text-slate-800 mb-1">Company / Organization *</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. Multi-Specialty Hospital"
+                    value={jobForm.companyName}
+                    onChange={(e) => setJobForm({ ...jobForm, companyName: e.target.value })}
+                    className="w-full p-2.5 border border-slate-300 rounded-lg text-slate-900"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-800 mb-1">Category *</label>
+                  <select
+                    value={jobForm.category}
+                    onChange={(e) => setJobForm({ ...jobForm, category: e.target.value })}
+                    className="w-full p-2.5 border border-slate-300 rounded-lg text-slate-900 font-medium"
+                  >
+                    {categories
+                      .filter((c) => c.type === 'Job' || c.type === 'General')
+                      .map((cat) => (
+                        <option key={cat.id} value={cat.name}>
+                          {cat.name} ({cat.type})
+                        </option>
+                      ))}
+                    {/* Fallback option if custom category exists */}
+                    {!categories.some((c) => c.name === jobForm.category) && jobForm.category && (
+                      <option value={jobForm.category}>{jobForm.category}</option>
+                    )}
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block font-bold text-slate-800 mb-1">Location</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Kolkata, West Bengal"
+                    value={jobForm.location}
+                    onChange={(e) => setJobForm({ ...jobForm, location: e.target.value })}
+                    className="w-full p-2.5 border border-slate-300 rounded-lg text-slate-900"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-800 mb-1">Salary Range</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. ₹18,000 - ₹30,000 / month"
+                    value={jobForm.salaryRange}
+                    onChange={(e) => setJobForm({ ...jobForm, salaryRange: e.target.value })}
+                    className="w-full p-2.5 border border-slate-300 rounded-lg text-slate-900"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block font-bold text-slate-800 mb-1">Job Type</label>
+                  <select
+                    value={jobForm.jobType}
+                    onChange={(e) => setJobForm({ ...jobForm, jobType: e.target.value })}
+                    className="w-full p-2.5 border border-slate-300 rounded-lg text-slate-900"
+                  >
+                    <option value="Full-time">Full-time</option>
+                    <option value="Part-time">Part-time</option>
+                    <option value="Contract">Contract</option>
+                    <option value="Hybrid">Hybrid</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-800 mb-1">Experience Required</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. 0 - 2 Years"
+                    value={jobForm.experience}
+                    onChange={(e) => setJobForm({ ...jobForm, experience: e.target.value })}
+                    className="w-full p-2.5 border border-slate-300 rounded-lg text-slate-900"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-800 mb-1">Job Description</label>
+                <textarea
+                  rows={2}
+                  placeholder="Overview of duties & responsibilities..."
+                  value={jobForm.description}
+                  onChange={(e) => setJobForm({ ...jobForm, description: e.target.value })}
+                  className="w-full p-2.5 border border-slate-300 rounded-lg text-slate-900"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-800 mb-1">Requirements & Qualifications</label>
+                <textarea
+                  rows={2}
+                  placeholder="e.g. GNM / B.Sc Nursing, WBNC Registration..."
+                  value={jobForm.requirements}
+                  onChange={(e) => setJobForm({ ...jobForm, requirements: e.target.value })}
+                  className="w-full p-2.5 border border-slate-300 rounded-lg text-slate-900"
+                />
+              </div>
+
+              <div className="flex items-center gap-2 pt-1">
+                <input
+                  type="checkbox"
+                  id="isUrgent"
+                  checked={jobForm.isUrgent}
+                  onChange={(e) => setJobForm({ ...jobForm, isUrgent: e.target.checked })}
+                  className="w-4 h-4 rounded text-blue-600"
+                />
+                <label htmlFor="isUrgent" className="font-bold text-rose-700 cursor-pointer">
+                  Mark as URGENT HIRING (Highlights in red badge)
+                </label>
+              </div>
+
+              <div className="pt-3 flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowJobModal(false)}
+                  className="px-4 py-2 bg-slate-100 text-slate-700 rounded-lg font-bold"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 bg-blue-700 hover:bg-blue-800 text-white rounded-lg font-bold shadow-xs"
+                >
+                  {editingJob ? 'Save Changes' : 'Post Job Opening'}
                 </button>
               </div>
             </form>
@@ -2654,6 +3447,169 @@ export default function AdminPanel({ isOpen, onClose, onDataChanged }: AdminPane
                   className="px-4 py-2 bg-blue-700 text-white rounded-lg font-bold shadow-xs hover:bg-blue-800"
                 >
                   Create Staff Account
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Mandatory Change Default Credentials Modal */}
+      {(showChangeCredsModal || session?.user?.mustChangePassword) && (
+        <div className="fixed inset-0 z-70 bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-4">
+          <div className="bg-slate-900 border border-slate-700 w-full max-w-md rounded-2xl p-6 shadow-2xl text-white space-y-4">
+            <div className="flex items-center gap-3 border-b border-slate-800 pb-3">
+              <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center shrink-0">
+                <ShieldCheck className="w-5 h-5 text-amber-400" />
+              </div>
+              <div>
+                <h3 className="text-base font-extrabold text-white">Action Required: Change Credentials</h3>
+                <p className="text-xs text-amber-300 font-medium">
+                  For security, please replace default credentials on first login.
+                </p>
+              </div>
+            </div>
+
+            <form onSubmit={handleChangeDefaultCredentials} className="space-y-3.5 text-xs">
+              {credsError && (
+                <div className="bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs p-3 rounded-xl flex items-start gap-2">
+                  <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+                  <span>{credsError}</span>
+                </div>
+              )}
+
+              {credsSuccess && (
+                <div className="bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs p-3 rounded-xl flex items-start gap-2">
+                  <Check className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                  <span>{credsSuccess}</span>
+                </div>
+              )}
+
+              <div>
+                <label className="block font-bold text-slate-200 mb-1">New Admin Username *</label>
+                <div className="relative">
+                  <UserCheck className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. director_sahin"
+                    value={newUsername}
+                    onChange={(e) => setNewUsername(e.target.value)}
+                    className="w-full bg-slate-800 border border-slate-700 rounded-xl py-2 pl-9 pr-3 text-xs text-white placeholder-slate-500 focus:outline-hidden focus:border-amber-500"
+                  />
+                </div>
+                <span className="text-[10px] text-slate-400 mt-0.5 block">Minimum 4 characters</span>
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-200 mb-1">New Strong Password *</label>
+                <div className="relative">
+                  <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+                  <input
+                    type="password"
+                    required
+                    placeholder="••••••••••••"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    className="w-full bg-slate-800 border border-slate-700 rounded-xl py-2 pl-9 pr-3 text-xs text-white placeholder-slate-500 focus:outline-hidden focus:border-amber-500"
+                  />
+                </div>
+                <span className="text-[10px] text-slate-400 mt-0.5 block">Minimum 6 characters</span>
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-200 mb-1">Confirm New Password *</label>
+                <div className="relative">
+                  <KeyRound className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+                  <input
+                    type="password"
+                    required
+                    placeholder="••••••••••••"
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    className="w-full bg-slate-800 border border-slate-700 rounded-xl py-2 pl-9 pr-3 text-xs text-white placeholder-slate-500 focus:outline-hidden focus:border-amber-500"
+                  />
+                </div>
+              </div>
+
+              <div className="pt-2 flex items-center justify-end gap-2">
+                <button
+                  type="submit"
+                  className="w-full bg-amber-600 hover:bg-amber-500 text-slate-950 font-extrabold py-2.5 rounded-xl shadow-lg transition-colors flex items-center justify-center gap-2"
+                >
+                  <ShieldCheck className="w-4 h-4" />
+                  <span>Save New Admin Credentials</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Add / Edit Category Modal */}
+      {showCategoryModal && (
+        <div className="fixed inset-0 z-60 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white w-full max-w-md rounded-2xl p-6 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between border-b pb-3">
+              <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+                <Tag className="w-4 h-4 text-emerald-600" />
+                <span>{editingCategory ? 'Edit Category' : 'Create New Category / Stream'}</span>
+              </h3>
+              <button onClick={() => setShowCategoryModal(false)} className="text-slate-400 hover:text-slate-600">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveCategory} className="space-y-3.5 text-xs">
+              <div>
+                <label className="block font-bold text-slate-800 mb-1">Category / Stream Name *</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. Healthcare & Nursing, IT & Software, Engineering"
+                  value={categoryForm.name}
+                  onChange={(e) => setCategoryForm({ ...categoryForm, name: e.target.value })}
+                  className="w-full p-2.5 border border-slate-300 rounded-lg text-slate-900 font-semibold"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-800 mb-1">Category Type / Scope *</label>
+                <select
+                  value={categoryForm.type}
+                  onChange={(e) => setCategoryForm({ ...categoryForm, type: e.target.value as any })}
+                  className="w-full p-2.5 border border-slate-300 rounded-lg text-slate-900 font-medium"
+                >
+                  <option value="General">General (Used for both Courses & Job Openings)</option>
+                  <option value="Course">Course Only (Academic programs)</option>
+                  <option value="Job">Job Only (Recruitment & Job vacancies)</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-800 mb-1">Description / Notes</label>
+                <textarea
+                  rows={3}
+                  placeholder="Short description of courses, job roles, or degrees covered under this category..."
+                  value={categoryForm.description}
+                  onChange={(e) => setCategoryForm({ ...categoryForm, description: e.target.value })}
+                  className="w-full p-2.5 border border-slate-300 rounded-lg text-slate-900"
+                />
+              </div>
+
+              <div className="pt-2 flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowCategoryModal(false)}
+                  className="px-4 py-2 bg-slate-100 text-slate-700 rounded-lg font-bold"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-bold shadow-xs"
+                >
+                  {editingCategory ? 'Update Category' : 'Save Category'}
                 </button>
               </div>
             </form>

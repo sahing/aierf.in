@@ -15,7 +15,8 @@ import {
   MessageSquare,
   Lock,
   Sun,
-  Moon
+  Moon,
+  Megaphone
 } from 'lucide-react';
 
 import { SiteSettings } from '../lib/storage';
@@ -43,18 +44,20 @@ export default function Header({
 }: HeaderProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  const phone = siteSettings?.helplinePhone || '+91 81161 31986';
-  const email = siteSettings?.helplineEmail || 'info@aierf.in';
-  const announcement = siteSettings?.announcementBar || 'Govt Registered Welfare Org • Estd. 2012';
-  const instituteName = siteSettings?.instituteName || 'Angel Institute (AIERF)';
-  const instituteTagline = siteSettings?.instituteTagline || 'Educational Research & Foundation';
+  const phone = siteSettings?.helplinePhone || '+91 77974 30255';
+  const email = siteSettings?.helplineEmail || 'careerliftplacement@gmail.com';
+  const rawWa = siteSettings?.whatsappNumber || siteSettings?.helplinePhone || '917797430255';
+  const waPhone = rawWa.replace(/[^0-9]/g, '');
+  const announcement = siteSettings?.announcementBar || 'Career Lift Consultancy • Lifting Careers, Empowering Future';
+  const instituteName = siteSettings?.instituteName || 'Career Lift Consultancy';
+  const instituteTagline = siteSettings?.instituteTagline || 'LIFTING CAREERS, EMPOWERING FUTURE';
 
   const navItems = [
     { id: 'home', label: 'Home' },
-    { id: 'about', label: 'About Us' },
+    { id: 'jobs', label: 'Job Openings', badge: 'Hiring' },
+    { id: 'courses', label: 'Courses & Admissions' },
     { id: 'services', label: 'Services & Loans' },
-    { id: 'courses', label: 'Courses & Careers' },
-    { id: 'gallery', label: 'Campus Gallery', badge: 'HD Media' },
+    { id: 'about', label: 'About Us' },
     { id: 'contact', label: 'Contact Us' },
   ];
 
@@ -68,11 +71,14 @@ export default function Header({
   };
 
   return (
-    <header className="sticky top-0 z-40 bg-white shadow-xs border-b border-slate-100">
-      {/* Top Bar for Contact & Trust Info */}
-      <div className="bg-slate-900 text-slate-200 text-xs py-2 px-4 border-b border-slate-800">
+    <header className={`sticky top-0 z-40 shadow-xs transition-colors ${
+      themeMode === 'dark' ? 'bg-slate-900 text-white border-b border-slate-800' : 'bg-white text-slate-900 border-b border-slate-100'
+    }`}>
+      {/* Top Bar for Contact & Dynamic Scrolling Marquee Notice */}
+      <div className="bg-slate-950 text-slate-200 text-xs py-1.5 px-4 border-b border-slate-800">
         <div className="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-center gap-2">
-          <div className="flex flex-wrap items-center justify-center md:justify-start gap-4">
+          
+          <div className="flex flex-wrap items-center justify-center md:justify-start gap-4 shrink-0">
             <a href={`tel:${phone.split('/')[0].trim()}`} className="flex items-center gap-1.5 hover:text-amber-400 transition-colors">
               <Phone className="w-3.5 h-3.5 text-amber-400" />
               <span>{phone}</span>
@@ -81,35 +87,40 @@ export default function Header({
               <Mail className="w-3.5 h-3.5 text-blue-400" />
               <span>{email}</span>
             </a>
-            <div className="flex items-center gap-1.5 text-slate-300 hidden lg:flex">
-              <Clock className="w-3.5 h-3.5 text-emerald-400" />
-              <span>Mon - Sat: 10:00 AM - 6:00 PM</span>
+          </div>
+
+          {/* Dynamic Scrolling Marquee Ticker */}
+          <div className="flex-1 max-w-xl md:max-w-2xl overflow-hidden relative mx-2 py-0.5 bg-amber-500/10 border border-amber-500/30 rounded-full px-3 text-amber-300 flex items-center shrink">
+            <span className="bg-amber-500 text-slate-950 text-[9px] font-black uppercase px-2 py-0.5 rounded-full shrink-0 mr-2 flex items-center gap-1 shadow-xs">
+              <Megaphone className="w-3 h-3 text-slate-950" />
+              <span>Urgent Notice</span>
+            </span>
+            <div className="overflow-hidden w-full relative">
+              <div className="animate-marquee-scroll text-[11px] font-bold text-amber-200 hover:text-white transition-colors cursor-pointer">
+                {announcement}
+              </div>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-3">
-            <span className="bg-emerald-500/20 text-emerald-300 text-[10px] font-medium px-2.5 py-0.5 rounded-full border border-emerald-500/30 flex items-center gap-1 max-w-xs truncate">
-              <ShieldCheck className="w-3 h-3 text-emerald-400 shrink-0" />
-              <span className="truncate">{announcement}</span>
-            </span>
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
 
             {/* Theme Toggle Button Top Bar */}
             {onToggleTheme && (
               <button
                 onClick={onToggleTheme}
-                className="bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-[11px] font-bold px-2 py-1 rounded-lg flex items-center gap-1 transition-colors shrink-0"
+                className="bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-[11px] font-bold px-2.5 py-1 rounded-lg flex items-center gap-1.5 transition-colors shrink-0 cursor-pointer"
                 title={themeMode === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
                 aria-label="Toggle Theme"
               >
                 {themeMode === 'dark' ? (
                   <>
                     <Sun className="w-3.5 h-3.5 text-amber-400" />
-                    <span className="hidden sm:inline text-amber-300">Light</span>
+                    <span className="text-amber-300 font-bold">Light ☀️</span>
                   </>
                 ) : (
                   <>
                     <Moon className="w-3.5 h-3.5 text-blue-300" />
-                    <span className="hidden sm:inline text-slate-300">Dark</span>
+                    <span className="text-slate-300 font-bold">Dark 🌙</span>
                   </>
                 )}
               </button>
@@ -117,7 +128,7 @@ export default function Header({
 
             <button
               onClick={onOpenAdmin}
-              className="bg-slate-800/80 hover:bg-slate-700/80 text-slate-300 hover:text-white border border-slate-700/60 text-[11px] font-normal px-2.5 py-1 rounded-lg flex items-center gap-1.5 transition-colors shrink-0"
+              className="bg-slate-800/80 hover:bg-slate-700/80 text-slate-300 hover:text-white border border-slate-700/60 text-[11px] font-normal px-2.5 py-1 rounded-lg flex items-center gap-1.5 transition-colors shrink-0 cursor-pointer"
               title="Sign In or Register Staff Account"
             >
               <Lock className="w-3 h-3 text-slate-400" />
@@ -141,23 +152,28 @@ export default function Header({
           onClick={() => handleNavClick('home')}
           className="flex items-center gap-3 cursor-pointer group"
         >
-          <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-blue-700 to-indigo-900 flex items-center justify-center text-white shadow-md shadow-blue-900/10 group-hover:scale-105 transition-transform">
-            <GraduationCap className="w-6 h-6 text-amber-300" />
+          <div className="w-12 h-12 rounded-xl overflow-hidden bg-white p-0.5 shadow-md shadow-blue-900/10 group-hover:scale-105 transition-transform border border-blue-100 flex items-center justify-center">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/logo2.jpeg" alt="Career Lift Consultancy Logo" className="w-full h-full object-contain" />
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <span className="font-extrabold text-lg text-slate-900 tracking-tight leading-none group-hover:text-blue-700 transition-colors">
+              <span className={`font-extrabold text-lg tracking-tight leading-none transition-colors ${
+                themeMode === 'dark' ? 'text-white group-hover:text-amber-400' : 'text-slate-900 group-hover:text-blue-700'
+              }`}>
                 {instituteName}
               </span>
             </div>
-            <p className="text-[11px] font-medium text-slate-500 tracking-normal mt-0.5">
+            <p className="text-[10px] text-amber-500 font-bold uppercase tracking-wider mt-0.5">
               {instituteTagline}
             </p>
           </div>
         </div>
 
         {/* Desktop Nav Links */}
-        <nav className="hidden md:flex items-center gap-1 bg-slate-50/80 p-1.5 rounded-xl border border-slate-200/60">
+        <nav className={`hidden md:flex items-center gap-1 p-1.5 rounded-xl border transition-colors ${
+          themeMode === 'dark' ? 'bg-slate-800/90 border-slate-700' : 'bg-slate-50/80 border-slate-200/60'
+        }`}>
           {navItems.map((item) => {
             const isActive = activeTab === item.id;
             return (
@@ -167,7 +183,9 @@ export default function Header({
                 className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all relative ${
                   isActive
                     ? 'bg-blue-700 text-white shadow-xs'
-                    : 'text-slate-600 hover:text-blue-700 hover:bg-slate-100'
+                    : themeMode === 'dark' 
+                      ? 'text-slate-300 hover:text-white hover:bg-slate-700' 
+                      : 'text-slate-600 hover:text-blue-700 hover:bg-slate-100'
                 }`}
               >
                 {item.label}
@@ -184,12 +202,16 @@ export default function Header({
         {/* Header Action CTAs */}
         <div className="hidden lg:flex items-center gap-2.5">
           <a
-            href="https://wa.me/918116131986?text=Hello%20Angel%20Institute,%20I%20need%20educational%20counselling%20and%20loan/scholarship%20guidance."
+            href={`https://wa.me/${waPhone}?text=Hello%20${encodeURIComponent(instituteName)},%20I%20am%20looking%20for%20job%20placement%20and%20admission%20guidance.`}
             target="_blank"
             rel="noopener noreferrer"
-            className="border border-emerald-600 text-emerald-700 hover:bg-emerald-50 text-xs font-semibold px-3 py-2 rounded-xl flex items-center gap-1.5 transition-colors"
+            className={`border text-xs font-semibold px-3 py-2 rounded-xl flex items-center gap-1.5 transition-colors ${
+              themeMode === 'dark'
+                ? 'border-emerald-500 text-emerald-400 hover:bg-emerald-950/50'
+                : 'border-emerald-600 text-emerald-700 hover:bg-emerald-50'
+            }`}
           >
-            <MessageSquare className="w-3.5 h-3.5 text-emerald-600" />
+            <MessageSquare className="w-3.5 h-3.5 text-emerald-500" />
             <span>WhatsApp</span>
           </a>
 
@@ -198,23 +220,25 @@ export default function Header({
             className="bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold px-4 py-2 rounded-xl shadow-xs hover:shadow-md transition-all flex items-center gap-1.5"
           >
             <Sparkles className="w-3.5 h-3.5 text-slate-950" />
-            <span>Apply for Counselling</span>
+            <span>Apply Now</span>
           </button>
         </div>
 
-        {/* Mobile Menu Button */}
-        <div className="flex md:hidden items-center gap-2">
-          <button
-            onClick={onOpenAdmin}
-            className="bg-slate-800/90 text-slate-300 border border-slate-700/70 text-[11px] font-normal px-2.5 py-1.5 rounded-lg flex items-center gap-1 hover:bg-slate-700 transition-colors"
-          >
-            <Lock className="w-3 h-3 text-slate-400" />
-            <span>Login / Signup</span>
-          </button>
+        {/* Mobile Hamburger Toggle */}
+        <div className="md:hidden flex items-center gap-2">
+          {onToggleTheme && (
+            <button
+              onClick={onToggleTheme}
+              className="p-2 rounded-lg bg-slate-800 text-slate-200 border border-slate-700"
+              aria-label="Toggle Mobile Theme"
+            >
+              {themeMode === 'dark' ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-blue-400" />}
+            </button>
+          )}
 
           <button
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="p-2 rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200"
+            className={`p-2 rounded-lg ${themeMode === 'dark' ? 'bg-slate-800 text-slate-200' : 'bg-slate-100 text-slate-700'}`}
             aria-label="Toggle Navigation Menu"
           >
             {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
@@ -274,13 +298,13 @@ export default function Header({
             </button>
 
             <a
-              href="https://wa.me/918116131986?text=Hello%20Angel%20Institute,%20I%20need%20counselling."
+              href="https://wa.me/917797430255?text=Hello%20Career%20Lift%20Consultancy,%20I%20need%20counselling."
               target="_blank"
               rel="noopener noreferrer"
               className="w-full bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold py-2 rounded-xl flex items-center justify-center gap-2"
             >
               <MessageSquare className="w-4 h-4" />
-              <span>WhatsApp Support (+91 81161 31986)</span>
+              <span>WhatsApp Support (+91 77974 30255)</span>
             </a>
           </div>
         </div>

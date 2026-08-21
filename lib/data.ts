@@ -27,6 +27,23 @@ export interface StudentQuery {
   reminderCount?: number;
 }
 
+export interface JobPosting {
+  id: string;
+  title: string;
+  companyName: string;
+  category: string;
+  jobType: string; // 'Full-time' | 'Part-time' | 'Contract' | 'Work From Home'
+  location: string;
+  salaryRange: string;
+  experience: string;
+  openings: number;
+  description: string;
+  requirements: string;
+  isUrgent: boolean;
+  isActive: boolean;
+  createdAt: string;
+}
+
 export interface ServiceDetail {
   id: string;
   title: string;
@@ -34,6 +51,105 @@ export interface ServiceDetail {
   description: string;
   features: string[];
 }
+
+export const INITIAL_JOBS: JobPosting[] = [
+  {
+    id: 'job-1',
+    title: 'Senior ICU & Ward Staff Nurse (Female/Male)',
+    companyName: 'Apollo Super Speciality Hospital / Multi-Speciality Clinics',
+    category: 'Healthcare',
+    jobType: 'Full-time',
+    location: 'Kolkata & Siliguri, West Bengal',
+    salaryRange: '₹18,000 - ₹32,000 / month',
+    experience: '1 - 4 Years (B.Sc / GNM Nursing)',
+    openings: 12,
+    description: 'Urgent requirement for GNM / B.Sc registered nurses for ICU, OT, and general wards in leading multi-speciality hospital chains.',
+    requirements: 'WBNC / State Nursing Council Registration mandatory, basic BLS/ACLS training, shift flexibility.',
+    isUrgent: true,
+    isActive: true,
+    createdAt: '2026-08-15T09:00:00Z',
+  },
+  {
+    id: 'job-2',
+    title: 'Educational Counsellor & Telecaller Executive',
+    companyName: 'Career Lift Consultancy Head Office',
+    category: 'Education & Counselling',
+    jobType: 'Full-time',
+    location: 'Amdanga / Barasat, West Bengal',
+    salaryRange: '₹12,000 - ₹22,000 / month + Incentives',
+    experience: '0 - 2 Years (Freshers Welcome)',
+    openings: 5,
+    description: 'Guide aspiring students for college admissions, course selection, and WBSCC education loan applications. Provide high-quality voice support.',
+    requirements: 'Fluent Bengali and Hindi communication, basic computer proficiency, customer-centric attitude.',
+    isUrgent: true,
+    isActive: true,
+    createdAt: '2026-08-16T10:30:00Z',
+  },
+  {
+    id: 'job-3',
+    title: 'Customer Support Executive (BPO / International & Domestic)',
+    companyName: 'Top Tech BPO Solutions',
+    category: 'Customer Service',
+    jobType: 'Full-time',
+    location: 'Salt Lake Sector V, Kolkata',
+    salaryRange: '₹15,000 - ₹28,000 / month',
+    experience: '0 - 3 Years',
+    openings: 25,
+    description: 'Inbound and outbound voice support for telecom, banking, and e-commerce clients. Day & night shift positions available.',
+    requirements: '10+2 or Graduate in any stream, good verbal communication skills, active listening.',
+    isUrgent: false,
+    isActive: true,
+    createdAt: '2026-08-18T14:10:00Z',
+  },
+  {
+    id: 'job-4',
+    title: 'Full Stack React & Node.js Developer',
+    companyName: 'Leading IT Product Firm',
+    category: 'IT & Software',
+    jobType: 'Full-time / Hybrid',
+    location: 'Kolkata / Remote',
+    salaryRange: '₹35,000 - ₹65,000 / month',
+    experience: '2 - 5 Years',
+    openings: 4,
+    description: 'Building scalable web applications, REST APIs, and microservices using Next.js, Node.js, and SQL/MongoDB databases.',
+    requirements: 'Proficiency in TypeScript, React, Next.js, SQL/PostgreSQL, Git, API integration.',
+    isUrgent: true,
+    isActive: true,
+    createdAt: '2026-08-19T11:00:00Z',
+  },
+  {
+    id: 'job-5',
+    title: 'Hospitality & Guest Relations Executive',
+    companyName: '5-Star Luxury Resort & Hotel Group',
+    category: 'Hospitality',
+    jobType: 'Full-time',
+    location: 'Kolkata & Digha',
+    salaryRange: '₹14,000 - ₹24,000 / month + Accommodation',
+    experience: '1 - 3 Years (Diploma / Degree in Hotel Management)',
+    openings: 8,
+    description: 'Front desk management, guest reception, room allocation, and delivering high-class hospitality services.',
+    requirements: 'Pleasing personality, strong communication in English and Hindi, hospitality background.',
+    isUrgent: false,
+    isActive: true,
+    createdAt: '2026-08-20T08:45:00Z',
+  },
+  {
+    id: 'job-6',
+    title: 'Accounts & GST Tally Executive',
+    companyName: 'Commercial Enterprise & Logistics',
+    jobType: 'Full-time',
+    category: 'Finance & Accounts',
+    location: 'Barasat / Madhyamgram',
+    salaryRange: '₹16,000 - ₹26,000 / month',
+    experience: '1 - 3 Years (B.Com)',
+    openings: 3,
+    description: 'Day-to-day book-keeping, invoicing, Tally Prime entries, GST filing, and bank reconciliation.',
+    requirements: 'B.Com graduate with sound knowledge of Tally Prime, MS Excel, and GST returns.',
+    isUrgent: false,
+    isActive: true,
+    createdAt: '2026-08-20T15:20:00Z',
+  }
+];
 
 export const INITIAL_COURSES: Course[] = [
   {
@@ -327,8 +443,8 @@ export const FAQ_ITEMS = [
     answer: 'Yes. We assist students aiming for foreign universities with university selection, passport documentation, visa guidance, SOP writing, financial proofing, and embassy interview preparation.'
   },
   {
-    question: 'Where is the Angel Institute office located?',
-    answer: 'Our main office is located at Rahana 2 No. More, Amdanga, North 24 Parganas, West Bengal, India. You can visit us Monday to Saturday (10:00 AM – 6:00 PM) or schedule a consultation via call/WhatsApp at +91 81161 31986.'
+    question: 'Where is the main Consultancy office located?',
+    answer: 'Our main office is located at Rahana 2 No. More, Amdanga, North 24 Parganas, West Bengal, India. You can visit us Monday to Saturday (10:00 AM – 6:00 PM) or schedule a consultation via call/WhatsApp.'
   }
 ];
 
@@ -355,6 +471,6 @@ export const TESTIMONIALS = [
     name: 'Pooja Dutta',
     course: 'MBA Hospital Management',
     rating: 5,
-    quote: 'Angel Institute counsellors gave me direct clarity on career options after my graduation. The admission support was seamless and stress-free.'
+    quote: 'The consultancy counsellors gave me direct clarity on career options after my graduation. The admission support was seamless and stress-free.'
   }
 ];

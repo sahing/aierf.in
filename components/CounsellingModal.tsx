@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { StudentQuery } from '../lib/data';
 import { submitStudentQuery, getStoredSiteSettings, SiteSettings } from '../lib/storage';
-import { X, Sparkles, Send, CheckCircle2, Phone, MailCheck } from 'lucide-react';
+import { X, Sparkles, Send, CheckCircle2, Phone, MailCheck, MessageCircle } from 'lucide-react';
 
 interface CounsellingModalProps {
   isOpen: boolean;
@@ -32,6 +32,7 @@ export default function CounsellingModal({
 
   const [submitted, setSubmitted] = useState(false);
   const [settings, setSettings] = useState<SiteSettings | undefined>(propSettings);
+  const [waRedirectUrl, setWaRedirectUrl] = useState('');
 
   useEffect(() => {
     if (!propSettings) {
@@ -69,10 +70,24 @@ export default function CounsellingModal({
       createdAt: new Date().toISOString(),
     };
 
+    // 1. FIRST collect & store lead data to MongoDB + LocalStorage + Admin SMTP Email
     submitStudentQuery(newQuery);
+
+    // Prepare WhatsApp Redirect URL
+    const cleanPhone = (settings?.whatsappNumber || settings?.helplinePhone || '917797430255').replace(/[^0-9]/g, '');
+    const waText = encodeURIComponent(
+      `Hello ${instituteName}! My name is ${name} (${mobile}). I have applied for ${service}: "${course || 'General Counselling'}". Qualification: ${qualification || 'N/A'}. Please guide me.`
+    );
+    const waUrl = `https://wa.me/${cleanPhone}?text=${waText}`;
+    setWaRedirectUrl(waUrl);
 
     setSubmitted(true);
     if (onQuerySubmitted) onQuerySubmitted();
+
+    // 2. THEN redirect to WhatsApp after 1 second delay
+    setTimeout(() => {
+      window.open(waUrl, '_blank', 'noopener,noreferrer');
+    }, 1200);
   };
 
   const handleReset = () => {
@@ -89,7 +104,7 @@ export default function CounsellingModal({
   return (
     <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
       <div className="bg-white w-full max-w-lg rounded-3xl shadow-2xl border border-slate-200 overflow-hidden relative">
-        
+
         {/* Header */}
         <div className="bg-gradient-to-r from-blue-900 to-indigo-950 text-white p-6 relative">
           <button
@@ -105,7 +120,7 @@ export default function CounsellingModal({
           </div>
 
           <h3 className="text-xl font-extrabold text-white">
-            Apply for Counselling & Placement Guidance
+            Apply
           </h3>
           <p className="text-xs text-slate-300 mt-0.5">
             {instituteName}
@@ -126,12 +141,29 @@ export default function CounsellingModal({
 
               <div className="inline-flex items-center justify-center gap-1.5 bg-blue-50 text-blue-800 border border-blue-200 px-3 py-1.5 rounded-full text-[11px] font-bold">
                 <MailCheck className="w-3.5 h-3.5 text-blue-600" />
-                <span>Automated administrator email notification triggered</span>
+                <span>Lead Saved to Database & Admin Notified</span>
               </div>
+
+              {waRedirectUrl && (
+                <div className="pt-2 space-y-2">
+                  <a
+                    href={waRedirectUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs py-3.5 px-4 rounded-xl shadow-md transition-all flex items-center justify-center gap-2 group"
+                  >
+                    <MessageCircle className="w-4 h-4 group-hover:scale-110 transition-transform" />
+                    <span>Continue to WhatsApp Chat Now →</span>
+                  </a>
+                  <p className="text-[10px] text-emerald-700 font-bold animate-pulse">
+                    Opening WhatsApp automatically...
+                  </p>
+                </div>
+              )}
 
               <button
                 onClick={handleReset}
-                className="bg-blue-700 text-white text-xs font-bold px-6 py-2.5 rounded-xl hover:bg-blue-800 transition-colors"
+                className="text-xs text-slate-500 hover:text-slate-800 font-semibold underline pt-2"
               >
                 Close Window
               </button>

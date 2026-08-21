@@ -264,15 +264,13 @@ export default function JobOpeningsSection({
 
                   {/* Actions */}
                   <div className="pt-2 border-t border-slate-700/60 flex items-center gap-2">
-                    <a
-                      href={whatsappUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
+                    <button
+                      onClick={() => onApplyJob && onApplyJob(job)}
                       className="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold py-2.5 px-3 rounded-xl flex items-center justify-center gap-1.5 transition-colors shadow-xs"
                     >
                       <MessageSquare className="w-3.5 h-3.5" />
                       <span>WhatsApp Apply</span>
-                    </a>
+                    </button>
 
                     {onApplyJob && (
                       <button

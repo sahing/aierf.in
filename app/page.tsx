@@ -343,6 +343,7 @@ export default function Home() {
             siteSettings={siteSettings}
             sectionTitle={siteSettings.contactSectionTitle}
             sectionSubtitle={siteSettings.contactSectionSubtitle}
+            onOpenCounselingModal={(serviceType) => handleOpenCounselingModal(serviceType || 'Counselling')}
           />
         </motion.div>
 

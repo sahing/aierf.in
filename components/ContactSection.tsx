@@ -24,9 +24,10 @@ interface ContactSectionProps {
   siteSettings?: SiteSettings;
   sectionTitle?: string;
   sectionSubtitle?: string;
+  onOpenCounselingModal?: (serviceType?: string) => void;
 }
 
-export default function ContactSection({ onQuerySubmitted, prefilledCourse = '', siteSettings, sectionTitle, sectionSubtitle }: ContactSectionProps) {
+export default function ContactSection({ onQuerySubmitted, prefilledCourse = '', siteSettings, sectionTitle, sectionSubtitle, onOpenCounselingModal }: ContactSectionProps) {
   const currentSettings = siteSettings || DEFAULT_SITE_SETTINGS;
 
   const primaryPhone = currentSettings.helplinePhone || '+91 81161 31986';
@@ -268,14 +269,12 @@ export default function ContactSection({ onQuerySubmitted, prefilledCourse = '',
               <div>
                 <h4 className="text-xs font-bold uppercase text-slate-500">WhatsApp Support</h4>
                 <p className="text-xs font-bold text-slate-900 mt-0.5">Quick Counselling & Doc Checking</p>
-                <a
-                  href={`https://wa.me/${waNumber}?text=Hello%20${encodeURIComponent(currentSettings.instituteName)},%20I%20have%20an%20educational%20query.`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-block text-xs font-bold text-emerald-700 hover:underline mt-1"
+                <button
+                  onClick={() => onOpenCounselingModal && onOpenCounselingModal('WhatsApp Chat')}
+                  className="inline-block text-xs font-bold text-emerald-700 hover:underline mt-1 text-left"
                 >
                   Start WhatsApp Chat →
-                </a>
+                </button>
               </div>
             </div>
 

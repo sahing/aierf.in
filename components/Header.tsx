@@ -26,7 +26,7 @@ interface HeaderProps {
   setActiveTab: (tab: string) => void;
   onOpenAdmin: () => void;
   onOpenStudentPortal?: () => void;
-  onOpenCounselingModal: () => void;
+  onOpenCounselingModal: (serviceType?: string) => void;
   newQueriesCount: number;
   siteSettings?: SiteSettings;
   onToggleTheme?: () => void;
@@ -212,10 +212,8 @@ export default function Header({
 
         {/* Header Action CTAs */}
         <div className="hidden lg:flex items-center gap-2.5">
-          <a
-            href={`https://wa.me/${waPhone}?text=Hello%20${encodeURIComponent(instituteName)},%20I%20am%20looking%20for%20job%20placement%20and%20admission%20guidance.`}
-            target="_blank"
-            rel="noopener noreferrer"
+          <button
+            onClick={() => onOpenCounselingModal('WhatsApp Support')}
             className={`border text-xs font-semibold px-3 py-2 rounded-xl flex items-center gap-1.5 transition-colors ${
               themeMode === 'dark'
                 ? 'border-emerald-500 text-emerald-400 hover:bg-emerald-950/50'
@@ -224,10 +222,10 @@ export default function Header({
           >
             <MessageSquare className="w-3.5 h-3.5 text-emerald-500" />
             <span>WhatsApp</span>
-          </a>
+          </button>
 
           <button
-            onClick={onOpenCounselingModal}
+            onClick={() => onOpenCounselingModal('General Inquiry')}
             className="bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold px-4 py-2 rounded-xl shadow-xs hover:shadow-md transition-all flex items-center gap-1.5"
           >
             <Sparkles className="w-3.5 h-3.5 text-slate-950" />
@@ -308,15 +306,16 @@ export default function Header({
               <span>Apply for Counselling</span>
             </button>
 
-            <a
-              href="https://wa.me/917797430255?text=Hello%20Career%20Lift%20Consultancy,%20I%20need%20counselling."
-              target="_blank"
-              rel="noopener noreferrer"
+            <button
+              onClick={() => {
+                setMobileMenuOpen(false);
+                onOpenCounselingModal('WhatsApp Support');
+              }}
               className="w-full bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold py-2 rounded-xl flex items-center justify-center gap-2"
             >
               <MessageSquare className="w-4 h-4" />
               <span>WhatsApp Support (+91 77974 30255)</span>
-            </a>
+            </button>
           </div>
         </div>
       )}

@@ -1,9 +1,10 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { MessageCircle, X, Send, Sparkles, CheckCheck, PhoneCall, ShieldCheck, UserCheck } from 'lucide-react';
-import { SiteSettings } from '../lib/storage';
+import { SiteSettings, submitStudentQuery } from '../lib/storage';
+import { StudentQuery } from '../lib/data';
 
 interface WhatsAppWidgetProps {
   siteSettings: SiteSettings;
@@ -13,6 +14,19 @@ interface WhatsAppWidgetProps {
 export default function WhatsAppWidget({ siteSettings, onOpenCounselingModal }: WhatsAppWidgetProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [customMsg, setCustomMsg] = useState('');
+  const [leadName, setLeadName] = useState('');
+  const [leadMobile, setLeadMobile] = useState('');
+  const [isSubmittingLead, setIsSubmittingLead] = useState(false);
+
+  // Load saved contact info from localStorage if available
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const savedName = localStorage.getItem('clc_wa_name') || '';
+      const savedMobile = localStorage.getItem('clc_wa_mobile') || '';
+      if (savedName) setLeadName(savedName);
+      if (savedMobile) setLeadMobile(savedMobile);
+    }
+  }, []);
 
   // If WhatsApp support is turned off in Admin Panel site settings, render nothing
   if (siteSettings.whatsappEnabled === false) {
@@ -28,9 +42,45 @@ export default function WhatsAppWidget({ siteSettings, onOpenCounselingModal }: 
 
   const handleSendMessage = (overrideText?: string) => {
     const textToSend = overrideText || customMsg || defaultMsg;
-    const encodedText = encodeURIComponent(textToSend);
+    const finalName = leadName.trim() || 'WhatsApp Visitor';
+    const finalMobile = leadMobile.trim() || 'WhatsApp Contact';
+
+    // 1. FIRST collect and store lead data to backend database & trigger admin email
+    setIsSubmittingLead(true);
+    try {
+      if (typeof window !== 'undefined') {
+        if (leadName.trim()) localStorage.setItem('clc_wa_name', leadName.trim());
+        if (leadMobile.trim()) localStorage.setItem('clc_wa_mobile', leadMobile.trim());
+      }
+
+      const newQuery: StudentQuery = {
+        id: `q-wa-${Date.now()}`,
+        name: finalName,
+        mobile: finalMobile,
+        email: 'WhatsApp Lead',
+        courseInterested: 'WhatsApp Direct Chat Inquiry',
+        currentQualification: 'Not Specified',
+        serviceNeeded: 'Counselling',
+        message: textToSend,
+        status: 'New',
+        createdAt: new Date().toISOString(),
+      };
+
+      // Save lead to MongoDB + LocalStorage + Admin SMTP Notification
+      submitStudentQuery(newQuery);
+    } catch (err) {
+      console.warn('Error recording WhatsApp lead to backend database:', err);
+    }
+
+    // 2. THEN redirect to WhatsApp
+    const waPayload = `Hello ${instituteName}! My Name: ${finalName}${finalMobile !== 'WhatsApp Contact' ? `, Mobile: ${finalMobile}` : ''}.\nQuery: ${textToSend}`;
+    const encodedText = encodeURIComponent(waPayload);
     const whatsappUrl = `https://wa.me/${cleanPhone}?text=${encodedText}`;
-    window.open(whatsappUrl, '_blank', 'noopener,noreferrer');
+
+    setTimeout(() => {
+      setIsSubmittingLead(false);
+      window.open(whatsappUrl, '_blank', 'noopener,noreferrer');
+    }, 300);
   };
 
   const quickTopics = [
@@ -120,6 +170,29 @@ export default function WhatsAppWidget({ siteSettings, onOpenCounselingModal }: 
                       <Send className="w-3.5 h-3.5 text-slate-300 group-hover:text-emerald-600 shrink-0 transition-colors" />
                     </button>
                   ))}
+                </div>
+              </div>
+
+              {/* Lead Details Capture Inputs */}
+              <div className="bg-emerald-50/70 p-3 rounded-2xl border border-emerald-200/80 space-y-2 text-xs">
+                <p className="text-[10px] font-extrabold text-emerald-900 uppercase tracking-wider">
+                  📋 Student Contact Details (Records Lead to Backend):
+                </p>
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    type="text"
+                    placeholder="Your Name *"
+                    value={leadName}
+                    onChange={(e) => setLeadName(e.target.value)}
+                    className="p-2 border border-slate-300 rounded-lg text-xs bg-white text-slate-900 font-medium focus:ring-2 focus:ring-emerald-500"
+                  />
+                  <input
+                    type="tel"
+                    placeholder="Mobile / WhatsApp *"
+                    value={leadMobile}
+                    onChange={(e) => setLeadMobile(e.target.value)}
+                    className="p-2 border border-slate-300 rounded-lg text-xs bg-white text-slate-900 font-medium focus:ring-2 focus:ring-emerald-500"
+                  />
                 </div>
               </div>
 

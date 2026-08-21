@@ -20,6 +20,13 @@ interface ServicesSectionProps {
   sectionTitle?: string;
   sectionSubtitle?: string;
   sectionBg?: string;
+  financialAidBadge?: string;
+  financialAidTitle?: string;
+  financialAidSubtitle?: string;
+  financialAidDescription?: string;
+  financialAidFeatures?: string;
+  financialAidCallDeskPhone?: string;
+  financialAidCallDeskNotice?: string;
 }
 
 export default function ServicesSection({
@@ -27,8 +34,15 @@ export default function ServicesSection({
   sectionTitle,
   sectionSubtitle,
   sectionBg = 'slate',
+  financialAidBadge = 'Financial Aid Experts',
+  financialAidTitle = 'Education Loan & WB Student Credit Card Assistance',
+  financialAidSubtitle,
+  financialAidDescription = 'We bridge the gap between financial institutions and aspiring students. Our team meticulously verifies income documents, collateral options, and university bonafides to ensure hassle-free loan approvals.',
+  financialAidFeatures,
+  financialAidCallDeskPhone = '+91 81161 31986',
+  financialAidCallDeskNotice = 'Contact our financial counsellors today for free guidance on low-interest education loans and government subsidies.',
 }: ServicesSectionProps) {
-  const loanFeatures = [
+  const defaultLoanFeatures = [
     'Nationalized Banks (SBI, PNB, Bank of Baroda, Canara)',
     'Private Banks & Specialized Education Financing',
     'NBFC Guidance with Flexible Terms',
@@ -37,6 +51,10 @@ export default function ServicesSection({
     'EMI Guidance & Repayment Grace Period Planning',
     'Customized Financial Planning for Economically Weaker Sections'
   ];
+
+  const loanFeatures = financialAidFeatures
+    ? financialAidFeatures.split('\n').map(f => f.trim()).filter(Boolean)
+    : defaultLoanFeatures;
 
   const visaFeatures = [
     'Passport Documentation & Tatkal Application Support',
@@ -69,15 +87,15 @@ export default function ServicesSection({
             <div className="lg:col-span-7 space-y-4">
               <div className="inline-flex items-center gap-2 bg-amber-500/20 text-amber-300 border border-amber-500/30 px-3 py-1 rounded-full text-xs font-bold">
                 <Landmark className="w-4 h-4 text-amber-400" />
-                <span>Financial Aid Experts</span>
+                <span>{financialAidBadge}</span>
               </div>
               
               <h3 className="text-2xl sm:text-3xl font-black text-white">
-                Education Loan & WB Student Credit Card Assistance
+                {financialAidTitle}
               </h3>
 
               <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                We bridge the gap between financial institutions and aspiring students. Our team meticulously verifies income documents, collateral options, and university bonafides to ensure hassle-free loan approvals.
+                {financialAidDescription}
               </p>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2">
@@ -114,12 +132,12 @@ export default function ServicesSection({
               </div>
               <h4 className="text-base font-extrabold text-white">Need Urgent Financial Assistance?</h4>
               <p className="text-xs text-slate-300">
-                Contact our financial counsellors today for free guidance on low-interest education loans and government subsidies.
+                {financialAidCallDeskNotice}
               </p>
               <div className="bg-slate-900 p-3 rounded-xl border border-slate-700">
                 <p className="text-[10px] uppercase font-bold text-slate-400">Call Financial Desk</p>
-                <a href="tel:+918116131986" className="text-sm font-black text-amber-300 hover:underline">
-                  +91 81161 31986
+                <a href={`tel:${financialAidCallDeskPhone.replace(/\s+/g, '')}`} className="text-sm font-black text-amber-300 hover:underline">
+                  {financialAidCallDeskPhone}
                 </a>
               </div>
             </div>

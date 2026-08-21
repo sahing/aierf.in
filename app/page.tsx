@@ -21,6 +21,7 @@ import AdminPanel from '../components/AdminPanel';
 import CounsellingModal from '../components/CounsellingModal';
 import WhatsAppWidget from '../components/WhatsAppWidget';
 import StudentPortalModal from '../components/StudentPortalModal';
+import CustomSectionsRenderer from '../components/CustomSectionsRenderer';
 
 import { 
   getStoredCourses, 
@@ -256,8 +257,20 @@ export default function Home() {
             onOpenCounselingModal={(serviceType) => handleOpenCounselingModal(serviceType || 'Education Loan')}
             sectionTitle={siteSettings.servicesSectionTitle}
             sectionSubtitle={siteSettings.servicesSectionSubtitle}
+            financialAidBadge={siteSettings.financialAidBadge}
+            financialAidTitle={siteSettings.financialAidTitle}
+            financialAidDescription={siteSettings.financialAidDescription}
+            financialAidFeatures={siteSettings.financialAidFeatures}
+            financialAidCallDeskPhone={siteSettings.financialAidCallDeskPhone}
+            financialAidCallDeskNotice={siteSettings.financialAidCallDeskNotice}
           />
         </motion.div>
+
+        {/* Dynamic Custom Homepage Sections (WYSIWYG Section Builder) */}
+        <CustomSectionsRenderer
+          sections={siteSettings.customSections}
+          onOpenCounselingModal={(serviceType) => handleOpenCounselingModal(serviceType || 'General Inquiry')}
+        />
 
         {/* Cloudinary Campus Infrastructure & Media Gallery */}
         <motion.div

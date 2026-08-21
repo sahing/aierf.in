@@ -32,7 +32,10 @@ export default function HeroBanner({
   const heroTitle = siteSettings?.heroTitle || 'Lifting Careers, Empowering Your Future';
   const heroSubtitle = siteSettings?.heroSubtitle || 'Career Lift Consultancy provides direct college admission guidance, WBSCC loan support, and recruitment placement services for Job Seekers and Students.';
   const helplinePhone = siteSettings?.helplinePhone || '+91 77974 30255';
-  const heroImage = siteSettings?.heroImageUrl || '/logo.jpeg';
+  const rawHeroImage = siteSettings?.heroImageUrl || '/logo.jpeg';
+  const heroImage = rawHeroImage.startsWith('http://') || rawHeroImage.startsWith('https://') || rawHeroImage.startsWith('/') || rawHeroImage.startsWith('data:')
+    ? rawHeroImage
+    : `/${rawHeroImage}`;
   const accent = siteSettings?.primaryAccentColor || 'blue';
 
   const accentStyles = {

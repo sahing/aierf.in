@@ -52,6 +52,14 @@ export interface SiteSettings {
   contactSectionTitle?: string;
   contactSectionSubtitle?: string;
   contactSectionBg?: string;
+  financialAidBadge?: string;
+  financialAidTitle?: string;
+  financialAidSubtitle?: string;
+  financialAidDescription?: string;
+  financialAidFeatures?: string;
+  financialAidCallDeskPhone?: string;
+  financialAidCallDeskNotice?: string;
+  customSections?: CustomSectionItem[];
   themeMode?: 'light' | 'dark';
   smtpEnabled?: boolean;
   smtpHost?: string;
@@ -61,6 +69,20 @@ export interface SiteSettings {
   smtpSecure?: boolean;
   smtpFromEmail?: string;
   smtpFromName?: string;
+}
+
+export interface CustomSectionItem {
+  id: string;
+  title: string;
+  subtitle?: string;
+  badge?: string;
+  contentHtml: string;
+  bgStyle?: 'light' | 'slate' | 'dark' | 'gradient';
+  buttonText?: string;
+  buttonUrl?: string;
+  isActive: boolean;
+  order: number;
+  createdAt?: string;
 }
 
 export interface StaffPermissions {
@@ -148,6 +170,28 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   contactSectionTitle: 'Send Us Your Educational Query',
   contactSectionSubtitle: 'Fill in your details below and our senior counsellors will contact you within 24 hours.',
   contactSectionBg: 'white',
+  financialAidBadge: 'Financial Aid Experts',
+  financialAidTitle: 'Education Loan & WB Student Credit Card Assistance',
+  financialAidSubtitle: 'Financial Aid Experts',
+  financialAidDescription: 'We bridge the gap between financial institutions and aspiring students. Our team meticulously verifies income documents, collateral options, and university bonafides to ensure hassle-free loan approvals.',
+  financialAidFeatures: 'Nationalized Banks (SBI, PNB, Bank of Baroda, Canara)\nPrivate Banks & Specialized Education Financing\nNBFC Guidance with Flexible Terms\nWest Bengal Student Credit Card Portal Assistance\nComprehensive Bank Loan Documentation & Bonafide Papers\nEMI Guidance & Repayment Grace Period Planning\nCustomized Financial Planning for Economically Weaker Sections',
+  financialAidCallDeskPhone: '+91 81161 31986',
+  financialAidCallDeskNotice: 'Contact our financial counsellors today for free guidance on low-interest education loans and government subsidies.',
+  customSections: [
+    {
+      id: 'custom-sec-1',
+      title: 'Free Career Guidance & Scholarship Seminars 2026',
+      subtitle: 'Join our weekly offline and online counselling sessions led by industry directors.',
+      badge: 'SPECIAL ANNOUNCEMENT',
+      contentHtml: '<p class="text-sm leading-relaxed mb-4">Career Lift Consultancy conducts <strong>weekly free career workshops</strong> for high school and college graduates across West Bengal. Learn about high-growth career tracks in Healthcare, Nursing, IT, and Management.</p><ul class="list-disc pl-5 text-sm space-y-1"><li>Direct 1-on-1 interaction with University Academic Directors</li><li>Instant eligibility check for WBSCC (West Bengal Student Credit Card)</li><li>On-spot job interview pre-screening for final year candidates</li></ul>',
+      bgStyle: 'gradient',
+      buttonText: 'Book Free Seat Now',
+      buttonUrl: '#contact',
+      isActive: true,
+      order: 1,
+      createdAt: '2026-08-21T08:00:00.000Z',
+    }
+  ],
   facebookUrl: 'https://www.facebook.com/profile.php?id=61577050235335',
   instagramUrl: 'https://instagram.com/careerliftconsultancy',
   youtubeUrl: 'https://youtube.com/@careerliftconsultancy',

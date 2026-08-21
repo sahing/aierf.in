@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   Briefcase, 
   MapPin, 
@@ -16,7 +16,7 @@ import {
   Building2,
   Send
 } from 'lucide-react';
-import { JobPosting } from '../lib/data';
+import { JobPosting, INITIAL_JOBS } from '../lib/data';
 import { getStoredJobs } from '../lib/storage';
 
 interface JobOpeningsSectionProps {
@@ -34,11 +34,15 @@ export default function JobOpeningsSection({
   sectionTitle,
   sectionSubtitle,
 }: JobOpeningsSectionProps) {
-  const [jobs] = useState<JobPosting[]>(() => getStoredJobs());
+  const [jobs, setJobs] = useState<JobPosting[]>(INITIAL_JOBS);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [selectedJobType, setSelectedJobType] = useState<string>('All');
   const [onlyUrgent, setOnlyUrgent] = useState(false);
+
+  useEffect(() => {
+    setJobs(getStoredJobs());
+  }, []);
 
   const dynamicCategoryList = Array.from(
     new Set([
@@ -141,7 +145,7 @@ export default function JobOpeningsSection({
                 }`}
               >
                 <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-                <span>Urgent Hiring Only ({urgentJobsCount})</span>
+                <span suppressHydrationWarning>Urgent Hiring Only ({urgentJobsCount})</span>
               </button>
             </div>
 

@@ -13,6 +13,7 @@ import {
   getStoredSiteSettings,
   saveStoredSiteSettings,
   SiteSettings,
+  CustomSectionItem,
   getStoredStaffUsers,
   saveStoredStaffUsers,
   StaffUser,
@@ -82,7 +83,8 @@ import {
   LayoutGrid,
   Megaphone,
   Server,
-  Send
+  Send,
+  Landmark
 } from 'lucide-react';
 
 interface AdminPanelProps {
@@ -135,7 +137,7 @@ export default function AdminPanel({ isOpen, onClose, onDataChanged }: AdminPane
   // CMS State
   const [siteSettings, setSiteSettings] = useState<SiteSettings>(() => getStoredSiteSettings());
   const [cmsSaveMsg, setCmsSaveMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
-  const [cmsGroupTab, setCmsGroupTab] = useState<'all' | 'branding' | 'marquee' | 'hero' | 'sections' | 'whatsapp' | 'seo' | 'smtp'>('all');
+  const [cmsGroupTab, setCmsGroupTab] = useState<'all' | 'branding' | 'marquee' | 'hero' | 'sections' | 'whatsapp' | 'seo' | 'smtp' | 'custom'>('all');
   const [smtpTesting, setSmtpTesting] = useState(false);
   const [smtpTestResult, setSmtpTestResult] = useState<{ success: boolean; message: string } | null>(null);
 
@@ -1905,6 +1907,7 @@ export default function AdminPanel({ isOpen, onClose, onDataChanged }: AdminPane
                   { id: 'whatsapp', label: '5. WhatsApp Widget', icon: MessageCircle },
                   { id: 'seo', label: '6. SEO & Meta', icon: Globe },
                   { id: 'smtp', label: '7. Admin SMTP Server', icon: Mail },
+                  { id: 'custom', label: '8. Dynamic Custom Sections (WYSIWYG)', icon: Sparkles },
                 ].map((g) => {
                   const Icon = g.icon;
                   const isActive = cmsGroupTab === g.id;
@@ -2071,7 +2074,7 @@ export default function AdminPanel({ isOpen, onClose, onDataChanged }: AdminPane
                         <div>
                           <label className="block font-bold text-slate-700 mb-1">Facebook Page URL</label>
                           <input
-                            type="url"
+                            type="text"
                             value={siteSettings.facebookUrl || ''}
                             onChange={(e) => setSiteSettings({ ...siteSettings, facebookUrl: e.target.value })}
                             className="w-full p-2 border border-slate-300 rounded-lg text-slate-900 bg-slate-50"
@@ -2081,7 +2084,7 @@ export default function AdminPanel({ isOpen, onClose, onDataChanged }: AdminPane
                         <div>
                           <label className="block font-bold text-slate-700 mb-1">Instagram URL</label>
                           <input
-                            type="url"
+                            type="text"
                             value={siteSettings.instagramUrl || ''}
                             onChange={(e) => setSiteSettings({ ...siteSettings, instagramUrl: e.target.value })}
                             className="w-full p-2 border border-slate-300 rounded-lg text-slate-900 bg-slate-50"
@@ -2091,7 +2094,7 @@ export default function AdminPanel({ isOpen, onClose, onDataChanged }: AdminPane
                         <div>
                           <label className="block font-bold text-slate-700 mb-1">YouTube Channel URL</label>
                           <input
-                            type="url"
+                            type="text"
                             value={siteSettings.youtubeUrl || ''}
                             onChange={(e) => setSiteSettings({ ...siteSettings, youtubeUrl: e.target.value })}
                             className="w-full p-2 border border-slate-300 rounded-lg text-slate-900 bg-slate-50"
@@ -2101,7 +2104,7 @@ export default function AdminPanel({ isOpen, onClose, onDataChanged }: AdminPane
                         <div>
                           <label className="block font-bold text-slate-700 mb-1">LinkedIn URL</label>
                           <input
-                            type="url"
+                            type="text"
                             value={siteSettings.linkedinUrl || ''}
                             onChange={(e) => setSiteSettings({ ...siteSettings, linkedinUrl: e.target.value })}
                             className="w-full p-2 border border-slate-300 rounded-lg text-slate-900 bg-slate-50"
@@ -2180,19 +2183,26 @@ export default function AdminPanel({ isOpen, onClose, onDataChanged }: AdminPane
 
                     <div className="space-y-4 text-xs">
                       <div>
-                        <label className="block font-bold text-slate-800 mb-1">Hero Background Campus Photo URL</label>
+                        <label className="block font-bold text-slate-800 mb-1">Hero Background Campus Photo URL (Partial e.g. /logo.jpeg or full URL)</label>
                         <input
-                          type="url"
+                          type="text"
                           value={siteSettings.heroImageUrl || ''}
                           onChange={(e) => setSiteSettings({ ...siteSettings, heroImageUrl: e.target.value })}
                           className="w-full p-2.5 border border-slate-300 rounded-xl text-slate-900 bg-slate-50 focus:bg-white"
-                          placeholder="https://images.unsplash.com/..."
+                          placeholder="/logo.jpeg or https://images.unsplash.com/..."
                         />
                         {siteSettings.heroImageUrl && (
                           <div className="mt-2 relative h-32 rounded-xl overflow-hidden border border-slate-200 bg-slate-100">
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img
-                              src={siteSettings.heroImageUrl}
+                              src={
+                                siteSettings.heroImageUrl.startsWith('http://') ||
+                                siteSettings.heroImageUrl.startsWith('https://') ||
+                                siteSettings.heroImageUrl.startsWith('/') ||
+                                siteSettings.heroImageUrl.startsWith('data:')
+                                  ? siteSettings.heroImageUrl
+                                  : `/${siteSettings.heroImageUrl}`
+                              }
                               alt="Hero Preview"
                               className="w-full h-full object-cover"
                             />
@@ -2316,14 +2326,14 @@ export default function AdminPanel({ isOpen, onClose, onDataChanged }: AdminPane
                       </div>
 
                       {/* Section 3: Services & Loans */}
-                      <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-3">
-                        <h5 className="text-xs font-bold text-slate-800 uppercase flex items-center gap-1.5">
+                      <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-4">
+                        <h5 className="text-xs font-bold text-slate-800 uppercase flex items-center gap-1.5 border-b border-slate-200 pb-2">
                           <Building className="w-4 h-4 text-amber-600" />
-                          3. Services & Financial Aid / WBSCC Loans Section
+                          3. Services & Financial Aid / Education Loan & WBSCC Section
                         </h5>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
                           <div>
-                            <label className="block font-semibold text-slate-700 mb-1">Section Title</label>
+                            <label className="block font-semibold text-slate-700 mb-1">Services Section Title</label>
                             <input
                               type="text"
                               value={siteSettings.servicesSectionTitle || ''}
@@ -2333,7 +2343,7 @@ export default function AdminPanel({ isOpen, onClose, onDataChanged }: AdminPane
                             />
                           </div>
                           <div>
-                            <label className="block font-semibold text-slate-700 mb-1">Subtitle / Sub-headline</label>
+                            <label className="block font-semibold text-slate-700 mb-1">Services Section Subtitle</label>
                             <input
                               type="text"
                               value={siteSettings.servicesSectionSubtitle || ''}
@@ -2341,6 +2351,83 @@ export default function AdminPanel({ isOpen, onClose, onDataChanged }: AdminPane
                               className="w-full p-2.5 border border-slate-300 rounded-lg text-slate-900 bg-white focus:ring-2 focus:ring-blue-600"
                               placeholder="From direct college admission guidance to educational loans..."
                             />
+                          </div>
+                        </div>
+
+                        {/* Financial Aid Card Customization */}
+                        <div className="bg-amber-50/60 p-3.5 rounded-xl border border-amber-200/80 space-y-3">
+                          <h6 className="text-[11px] font-bold text-amber-900 uppercase flex items-center gap-1.5">
+                            <Landmark className="w-4 h-4 text-amber-600" />
+                            Financial Aid & WB Student Credit Card Banner CMS Controls
+                          </h6>
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                            <div>
+                              <label className="block font-semibold text-slate-700 mb-1">Badge Tagline</label>
+                              <input
+                                type="text"
+                                value={siteSettings.financialAidBadge || ''}
+                                onChange={(e) => setSiteSettings({ ...siteSettings, financialAidBadge: e.target.value })}
+                                className="w-full p-2 border border-slate-300 rounded-lg text-slate-900 bg-white font-bold"
+                                placeholder="Financial Aid Experts"
+                              />
+                            </div>
+                            <div>
+                              <label className="block font-semibold text-slate-700 mb-1">Banner Headline Title</label>
+                              <input
+                                type="text"
+                                value={siteSettings.financialAidTitle || ''}
+                                onChange={(e) => setSiteSettings({ ...siteSettings, financialAidTitle: e.target.value })}
+                                className="w-full p-2 border border-slate-300 rounded-lg text-slate-900 bg-white font-bold"
+                                placeholder="Education Loan & WB Student Credit Card Assistance"
+                              />
+                            </div>
+                          </div>
+
+                          <div>
+                            <label className="block font-semibold text-slate-700 mb-1">Description Paragraph</label>
+                            <textarea
+                              rows={2}
+                              value={siteSettings.financialAidDescription || ''}
+                              onChange={(e) => setSiteSettings({ ...siteSettings, financialAidDescription: e.target.value })}
+                              className="w-full p-2 border border-slate-300 rounded-lg text-slate-900 bg-white text-xs"
+                              placeholder="We bridge the gap between financial institutions and aspiring students..."
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block font-semibold text-slate-700 mb-1">
+                              Loan & Financial Features Checklist (One item per line)
+                            </label>
+                            <textarea
+                              rows={4}
+                              value={siteSettings.financialAidFeatures || ''}
+                              onChange={(e) => setSiteSettings({ ...siteSettings, financialAidFeatures: e.target.value })}
+                              className="w-full p-2 border border-slate-300 rounded-lg text-slate-900 bg-white font-mono text-xs"
+                              placeholder="Nationalized Banks (SBI, PNB...)..."
+                            />
+                          </div>
+
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                            <div>
+                              <label className="block font-semibold text-slate-700 mb-1">Financial Desk Helpline Phone</label>
+                              <input
+                                type="text"
+                                value={siteSettings.financialAidCallDeskPhone || ''}
+                                onChange={(e) => setSiteSettings({ ...siteSettings, financialAidCallDeskPhone: e.target.value })}
+                                className="w-full p-2 border border-slate-300 rounded-lg text-slate-900 bg-white font-bold"
+                                placeholder="+91 81161 31986"
+                              />
+                            </div>
+                            <div>
+                              <label className="block font-semibold text-slate-700 mb-1">Call Desk Subtitle Notice</label>
+                              <input
+                                type="text"
+                                value={siteSettings.financialAidCallDeskNotice || ''}
+                                onChange={(e) => setSiteSettings({ ...siteSettings, financialAidCallDeskNotice: e.target.value })}
+                                className="w-full p-2 border border-slate-300 rounded-lg text-slate-900 bg-white"
+                                placeholder="Contact our financial counsellors today for free guidance..."
+                              />
+                            </div>
                           </div>
                         </div>
                       </div>
@@ -2599,18 +2686,18 @@ export default function AdminPanel({ isOpen, onClose, onDataChanged }: AdminPane
                         <div>
                           <label className="block font-bold text-slate-800 mb-1">OpenGraph Social Banner Image URL</label>
                           <input
-                            type="url"
+                            type="text"
                             value={siteSettings.ogImageUrl || ''}
                             onChange={(e) => setSiteSettings({ ...siteSettings, ogImageUrl: e.target.value })}
                             className="w-full p-2.5 border border-slate-300 rounded-xl text-slate-900 bg-slate-50 focus:bg-white"
-                            placeholder="https://aierf.in/og-image.jpg"
+                            placeholder="/logo.jpeg or https://aierf.in/og-image.jpg"
                           />
                         </div>
 
                         <div>
                           <label className="block font-bold text-slate-800 mb-1">Canonical Web URL</label>
                           <input
-                            type="url"
+                            type="text"
                             value={siteSettings.canonicalUrl || ''}
                             onChange={(e) => setSiteSettings({ ...siteSettings, canonicalUrl: e.target.value })}
                             className="w-full p-2.5 border border-slate-300 rounded-xl text-slate-900 bg-slate-50 focus:bg-white"
@@ -2771,6 +2858,307 @@ export default function AdminPanel({ isOpen, onClose, onDataChanged }: AdminPane
                         )}
                       </button>
                     </div>
+                  </div>
+                )}
+
+                {/* 8. Dynamic Custom Homepage Sections (WYSIWYG Builder) */}
+                {(cmsGroupTab === 'all' || cmsGroupTab === 'custom') && (
+                  <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-6">
+                    <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
+                      <div className="flex items-center gap-2 text-slate-900 font-extrabold">
+                        <Sparkles className="w-5 h-5 text-amber-500" />
+                        <h4 className="text-sm uppercase tracking-wider text-slate-800">
+                          8. Dynamic Custom Homepage Sections (WYSIWYG Builder)
+                        </h4>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const newSec: CustomSectionItem = {
+                            id: `custom-sec-${Date.now()}`,
+                            title: 'New Dynamic Custom Homepage Section',
+                            subtitle: 'Add a subtitle or sub-headline for this custom section',
+                            badge: 'NEW ANNOUNCEMENT',
+                            contentHtml: '<p class="text-sm leading-relaxed">Enter your custom rich text content here. You can add <strong>bold text</strong>, lists, links, or image embeds.</p>',
+                            bgStyle: 'gradient',
+                            buttonText: 'Take Action Now',
+                            buttonUrl: '#contact',
+                            isActive: true,
+                            order: (siteSettings.customSections?.length || 0) + 1,
+                            createdAt: new Date().toISOString(),
+                          };
+                          setSiteSettings({
+                            ...siteSettings,
+                            customSections: [...(siteSettings.customSections || []), newSec],
+                          });
+                        }}
+                        className="bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold px-4 py-2 rounded-xl transition-all shadow-xs flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <Plus className="w-4 h-4" />
+                        <span>Add New Custom Section</span>
+                      </button>
+                    </div>
+
+                    <p className="text-xs text-slate-600">
+                      Create unlimited custom marketing banners, announcement blocks, or rich-text sections for the homepage. Format your text using HTML tags or quick format buttons below.
+                    </p>
+
+                    {(!siteSettings.customSections || siteSettings.customSections.length === 0) ? (
+                      <div className="text-center py-8 bg-slate-50 rounded-2xl border border-dashed border-slate-300">
+                        <Layers className="w-8 h-8 mx-auto text-slate-400 mb-2" />
+                        <p className="text-xs font-bold text-slate-600">No custom dynamic sections created yet.</p>
+                        <p className="text-[11px] text-slate-400 mt-1">Click "Add New Custom Section" above to publish custom content on your website.</p>
+                      </div>
+                    ) : (
+                      <div className="space-y-6">
+                        {siteSettings.customSections.map((sec, idx) => (
+                          <div
+                            key={sec.id}
+                            className={`p-5 rounded-2xl border transition-all ${
+                              sec.isActive ? 'bg-slate-50/80 border-slate-300' : 'bg-slate-100/50 border-slate-200 opacity-75'
+                            }`}
+                          >
+                            {/* Header row */}
+                            <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-200">
+                              <div className="flex items-center gap-2">
+                                <span className="w-6 h-6 rounded-full bg-slate-900 text-amber-400 text-xs font-black flex items-center justify-center">
+                                  #{idx + 1}
+                                </span>
+                                <input
+                                  type="text"
+                                  value={sec.title}
+                                  onChange={(e) => {
+                                    const updated = [...(siteSettings.customSections || [])];
+                                    updated[idx] = { ...updated[idx], title: e.target.value };
+                                    setSiteSettings({ ...siteSettings, customSections: updated });
+                                  }}
+                                  className="font-black text-sm text-slate-900 bg-white border border-slate-300 rounded-lg px-2.5 py-1 focus:ring-2 focus:ring-amber-500"
+                                  placeholder="Section Title"
+                                />
+                              </div>
+
+                              <div className="flex items-center gap-2">
+                                {/* Visibility Toggle */}
+                                <label className="inline-flex items-center gap-1 text-xs font-bold text-slate-700 cursor-pointer">
+                                  <input
+                                    type="checkbox"
+                                    checked={sec.isActive}
+                                    onChange={(e) => {
+                                      const updated = [...(siteSettings.customSections || [])];
+                                      updated[idx] = { ...updated[idx], isActive: e.target.checked };
+                                      setSiteSettings({ ...siteSettings, customSections: updated });
+                                    }}
+                                    className="rounded border-slate-300 text-amber-600 focus:ring-amber-500 h-4 w-4"
+                                  />
+                                  <span>{sec.isActive ? 'Active (Live)' : 'Disabled'}</span>
+                                </label>
+
+                                {/* Delete */}
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const updated = (siteSettings.customSections || []).filter((_, i) => i !== idx);
+                                    setSiteSettings({ ...siteSettings, customSections: updated });
+                                  }}
+                                  className="p-1.5 bg-rose-50 text-rose-700 hover:bg-rose-100 rounded-lg border border-rose-200 transition-all text-xs font-bold flex items-center gap-1 cursor-pointer"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                  <span>Delete</span>
+                                </button>
+                              </div>
+                            </div>
+
+                            {/* Section Controls */}
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-3 text-xs">
+                              <div>
+                                <label className="block font-semibold text-slate-700 mb-1">Badge Tagline</label>
+                                <input
+                                  type="text"
+                                  value={sec.badge || ''}
+                                  onChange={(e) => {
+                                    const updated = [...(siteSettings.customSections || [])];
+                                    updated[idx] = { ...updated[idx], badge: e.target.value };
+                                    setSiteSettings({ ...siteSettings, customSections: updated });
+                                  }}
+                                  className="w-full p-2 border border-slate-300 rounded-lg text-slate-900 bg-white font-bold"
+                                  placeholder="SPECIAL OFFER"
+                                />
+                              </div>
+
+                              <div>
+                                <label className="block font-semibold text-slate-700 mb-1">Background Theme</label>
+                                <select
+                                  value={sec.bgStyle || 'gradient'}
+                                  onChange={(e) => {
+                                    const updated = [...(siteSettings.customSections || [])];
+                                    updated[idx] = { ...updated[idx], bgStyle: e.target.value as any };
+                                    setSiteSettings({ ...siteSettings, customSections: updated });
+                                  }}
+                                  className="w-full p-2 border border-slate-300 rounded-lg text-slate-900 bg-white font-bold"
+                                >
+                                  <option value="gradient">Modern Dark Blue Gradient</option>
+                                  <option value="dark">Solid Dark Slate</option>
+                                  <option value="slate">Slate Soft Grey</option>
+                                  <option value="light">Clean Pure White</option>
+                                </select>
+                              </div>
+
+                              <div>
+                                <label className="block font-semibold text-slate-700 mb-1">Button Text & Link</label>
+                                <div className="grid grid-cols-2 gap-1">
+                                  <input
+                                    type="text"
+                                    value={sec.buttonText || ''}
+                                    onChange={(e) => {
+                                      const updated = [...(siteSettings.customSections || [])];
+                                      updated[idx] = { ...updated[idx], buttonText: e.target.value };
+                                      setSiteSettings({ ...siteSettings, customSections: updated });
+                                    }}
+                                    className="w-full p-2 border border-slate-300 rounded-lg text-slate-900 bg-white font-bold"
+                                    placeholder="Button Label"
+                                  />
+                                  <input
+                                    type="text"
+                                    value={sec.buttonUrl || ''}
+                                    onChange={(e) => {
+                                      const updated = [...(siteSettings.customSections || [])];
+                                      updated[idx] = { ...updated[idx], buttonUrl: e.target.value };
+                                      setSiteSettings({ ...siteSettings, customSections: updated });
+                                    }}
+                                    className="w-full p-2 border border-slate-300 rounded-lg text-slate-900 bg-white"
+                                    placeholder="#contact or URL"
+                                  />
+                                </div>
+                              </div>
+                            </div>
+
+                            <div className="pt-2 text-xs">
+                              <label className="block font-semibold text-slate-700 mb-1">Subtitle / Sub-headline</label>
+                              <input
+                                type="text"
+                                value={sec.subtitle || ''}
+                                onChange={(e) => {
+                                  const updated = [...(siteSettings.customSections || [])];
+                                  updated[idx] = { ...updated[idx], subtitle: e.target.value };
+                                  setSiteSettings({ ...siteSettings, customSections: updated });
+                                }}
+                                className="w-full p-2 border border-slate-300 rounded-lg text-slate-900 bg-white"
+                                placeholder="Subtitle or descriptive text..."
+                              />
+                            </div>
+
+                            {/* WYSIWYG HTML Content Toolbar */}
+                            <div className="pt-3 space-y-2">
+                              <div className="flex flex-wrap items-center justify-between gap-1 bg-slate-800 text-white p-2 rounded-t-xl text-[11px] font-bold">
+                                <span className="flex items-center gap-1 text-amber-400">
+                                  <Sparkles className="w-3.5 h-3.5" /> Quick Formatting Tools:
+                                </span>
+                                <div className="flex flex-wrap items-center gap-1">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      const updated = [...(siteSettings.customSections || [])];
+                                      updated[idx] = {
+                                        ...updated[idx],
+                                        contentHtml: (updated[idx].contentHtml || '') + '<strong>Bold Text</strong>',
+                                      };
+                                      setSiteSettings({ ...siteSettings, customSections: updated });
+                                    }}
+                                    className="px-2 py-0.5 bg-slate-700 hover:bg-slate-600 rounded text-amber-300 font-extrabold cursor-pointer"
+                                  >
+                                    Bold
+                                  </button>
+
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      const updated = [...(siteSettings.customSections || [])];
+                                      updated[idx] = {
+                                        ...updated[idx],
+                                        contentHtml: (updated[idx].contentHtml || '') + '<em>Italic Text</em>',
+                                      };
+                                      setSiteSettings({ ...siteSettings, customSections: updated });
+                                    }}
+                                    className="px-2 py-0.5 bg-slate-700 hover:bg-slate-600 rounded text-slate-200 italic cursor-pointer"
+                                  >
+                                    Italic
+                                  </button>
+
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      const updated = [...(siteSettings.customSections || [])];
+                                      updated[idx] = {
+                                        ...updated[idx],
+                                        contentHtml: (updated[idx].contentHtml || '') + '<h3 class="text-lg font-bold text-amber-300 mt-2">Section Subheading</h3>',
+                                      };
+                                      setSiteSettings({ ...siteSettings, customSections: updated });
+                                    }}
+                                    className="px-2 py-0.5 bg-slate-700 hover:bg-slate-600 rounded text-blue-300 cursor-pointer"
+                                  >
+                                    + Heading
+                                  </button>
+
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      const updated = [...(siteSettings.customSections || [])];
+                                      updated[idx] = {
+                                        ...updated[idx],
+                                        contentHtml: (updated[idx].contentHtml || '') + '<ul class="list-disc pl-5 text-sm space-y-1 mt-2"><li>Key Point 1</li><li>Key Point 2</li></ul>',
+                                      };
+                                      setSiteSettings({ ...siteSettings, customSections: updated });
+                                    }}
+                                    className="px-2 py-0.5 bg-slate-700 hover:bg-slate-600 rounded text-emerald-300 cursor-pointer"
+                                  >
+                                    + Bullet List
+                                  </button>
+
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      const updated = [...(siteSettings.customSections || [])];
+                                      updated[idx] = {
+                                        ...updated[idx],
+                                        contentHtml: (updated[idx].contentHtml || '') + '<div class="p-4 bg-amber-500/20 border border-amber-500/40 rounded-xl text-amber-200 text-xs font-semibold my-3">📢 Alert/Callout Notice text goes here</div>',
+                                      };
+                                      setSiteSettings({ ...siteSettings, customSections: updated });
+                                    }}
+                                    className="px-2 py-0.5 bg-slate-700 hover:bg-slate-600 rounded text-amber-400 cursor-pointer"
+                                  >
+                                    + Callout Box
+                                  </button>
+                                </div>
+                              </div>
+
+                              <textarea
+                                rows={5}
+                                value={sec.contentHtml || ''}
+                                onChange={(e) => {
+                                  const updated = [...(siteSettings.customSections || [])];
+                                  updated[idx] = { ...updated[idx], contentHtml: e.target.value };
+                                  setSiteSettings({ ...siteSettings, customSections: updated });
+                                }}
+                                className="w-full p-3 border border-slate-300 rounded-b-xl text-slate-900 font-mono text-xs bg-slate-900 text-slate-100 focus:ring-2 focus:ring-amber-500"
+                                placeholder="Enter HTML content..."
+                              />
+                            </div>
+
+                            {/* Live Preview Box */}
+                            <div className="mt-3 bg-slate-950 p-4 rounded-xl border border-slate-800">
+                              <p className="text-[10px] font-extrabold uppercase text-amber-400 tracking-wider mb-2">
+                                Live Content Preview:
+                              </p>
+                              <div
+                                className="prose prose-sm max-w-none text-slate-200 text-xs leading-relaxed"
+                                dangerouslySetInnerHTML={{ __html: sec.contentHtml || '<p class="text-slate-500 italic">No content rendered yet.</p>' }}
+                              />
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 )}
 

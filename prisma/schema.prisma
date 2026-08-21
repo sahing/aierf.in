@@ -1,5 +1,5 @@
 // Prisma Schema for Career Lift Consultancy (CLC)
-// Configured for PostgreSQL (Production) and SQLite (Local Development)
+// Supports PostgreSQL (cPanel / Supabase / Neon), MySQL, SQLite, and MongoDB
 
 generator client {
   provider = "prisma-client-js"
@@ -7,6 +7,21 @@ generator client {
 
 datasource db {
   provider = "postgresql"
+}
+
+model Course {
+  id                   String   @id @default(cuid())
+  title                String
+  category             String   @default("Nursing")
+  duration             String   @default("3 Years")
+  eligibility          String   @default("10+2 Science")
+  fees                 String   @default("Contact Counsellor")
+  description          String
+  jobScope             String   @default("High Demand")
+  isPopular            Boolean  @default(false)
+  wbsccEligible        Boolean  @default(true)
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
 }
 
 model JobPosting {
@@ -79,4 +94,13 @@ model StaffUser {
   canManageStaff       Boolean  @default(false)
   createdAt            DateTime @default(now())
   updatedAt            DateTime @updatedAt
+}
+
+model CategoryItem {
+  id          String   @id @default(cuid())
+  name        String
+  type        String   @default("General")
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 }

@@ -1,0 +1,104 @@
+// Prisma Schema configured specifically for PostgreSQL Databases (cPanel PostgreSQL / Supabase / Neon / RDS)
+// To use PostgreSQL: Replace contents of prisma/schema.prisma with this file
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Course {
+  id                   String   @id @default(cuid())
+  title                String
+  category             String   @default("Nursing")
+  duration             String   @default("3 Years")
+  eligibility          String   @default("10+2 Science")
+  description          String
+  isPopular            Boolean  @default(false)
+  wbsccEligible        Boolean  @default(true)
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+}
+
+model JobPosting {
+  id                 String   @id @default(cuid())
+  title              String
+  companyName        String
+  location           String
+  category           String   @default("Healthcare")
+  jobType            String   @default("Full-time")
+  salaryRange        String
+  experience         String   @default("0 - 2 Years")
+  openings           Int      @default(1)
+  description        String
+  requirements       String
+  isUrgent           Boolean  @default(false)
+  isActive           Boolean  @default(true)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+}
+
+model StudentQuery {
+  id                   String   @id @default(cuid())
+  name                 String
+  mobile               String
+  email                String
+  courseInterested     String
+  currentQualification String
+  serviceNeeded        String   @default("Counselling")
+  status               String   @default("New")
+  message              String?
+  counselorNotes       String?
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+}
+
+model SiteSettings {
+  id                        String   @id @default("default")
+  instituteName             String   @default("Career Lift Consultancy")
+  tagline                   String   @default("Empowering Careers, Elevating Futures")
+  helplinePhone             String   @default("+91 97321 00392")
+  altHelplinePhone          String   @default("+91 98835 15830")
+  emailAddress              String   @default("info@careerlift.in")
+  officeAddress             String   @default("Salt Lake Sector V, Kolkata, West Bengal 700091")
+  whatsappNumber            String   @default("+919732100392")
+  whatsappSupportAgentName  String   @default("CLC Senior Counsellor")
+  whatsappSupportAgentRole  String   @default("Senior Academic Director")
+  whatsappDefaultMessage    String   @default("Hello Career Lift Consultancy, I would like to inquire about admission counselling and job placement opportunities.")
+  announcementBar           String   @default("📢 Admissions & Immediate Job Openings Open for 2026 Batch! Contact +91 97321 00392")
+  emergencyNotice           String   @default("")
+  heroImageUrl              String   @default("")
+  themeMode                 String   @default("light")
+  seoTitle                  String   @default("Career Lift Consultancy | Education & Job Placement Portal")
+  seoDescription            String   @default("Career Lift Consultancy provides expert admission guidance in Nursing, Medical, Engineering, and direct job placement assistance.")
+  seoKeywords               String   @default("Career Lift Consultancy, Education Consultancy Kolkata, Nursing Admissions, Paramedical Jobs, Nursing Jobs West Bengal")
+  seoAuthor                 String   @default("Career Lift Consultancy Team")
+  ogImageUrl                String   @default("")
+  updatedAt                 DateTime @updatedAt
+}
+
+model StaffUser {
+  id                   String   @id @default(cuid())
+  name                 String
+  username             String   @unique
+  email                String
+  role                 String   @default("Senior Counsellor")
+  canManageLeads       Boolean  @default(true)
+  canManageCourses     Boolean  @default(false)
+  canManageMedia       Boolean  @default(true)
+  canManageSiteContent Boolean  @default(false)
+  canManageStaff       Boolean  @default(false)
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+}
+
+model CategoryItem {
+  id          String   @id @default(cuid())
+  name        String
+  type        String   @default("General")
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}

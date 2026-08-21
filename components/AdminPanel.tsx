@@ -33,6 +33,7 @@ import {
   setCustomAdminUsername,
   setCustomAdminPassword,
   saveAdminSession,
+  getAuthHeaders,
   AdminSession
 } from '../lib/authStorage';
 import AdminLoginForm from './AdminLoginForm';
@@ -79,7 +80,9 @@ import {
   Tag,
   PlusCircle,
   LayoutGrid,
-  Megaphone
+  Megaphone,
+  Server,
+  Send
 } from 'lucide-react';
 
 interface AdminPanelProps {
@@ -132,7 +135,9 @@ export default function AdminPanel({ isOpen, onClose, onDataChanged }: AdminPane
   // CMS State
   const [siteSettings, setSiteSettings] = useState<SiteSettings>(() => getStoredSiteSettings());
   const [cmsSaveMsg, setCmsSaveMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
-  const [cmsGroupTab, setCmsGroupTab] = useState<'all' | 'branding' | 'marquee' | 'hero' | 'sections' | 'whatsapp' | 'seo'>('all');
+  const [cmsGroupTab, setCmsGroupTab] = useState<'all' | 'branding' | 'marquee' | 'hero' | 'sections' | 'whatsapp' | 'seo' | 'smtp'>('all');
+  const [smtpTesting, setSmtpTesting] = useState(false);
+  const [smtpTestResult, setSmtpTestResult] = useState<{ success: boolean; message: string } | null>(null);
 
   // Staff State
   const [staffUsers, setStaffUsers] = useState<StaffUser[]>(() => getStoredStaffUsers());
@@ -234,6 +239,39 @@ export default function AdminPanel({ isOpen, onClose, onDataChanged }: AdminPane
       });
     }
     setDbLoading(false);
+  };
+
+  const handleTestSMTP = async () => {
+    setSmtpTesting(true);
+    setSmtpTestResult(null);
+    try {
+      const res = await fetch('/api/admin/test-smtp', {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({
+          host: siteSettings.smtpHost,
+          port: siteSettings.smtpPort,
+          user: siteSettings.smtpUser,
+          pass: siteSettings.smtpPass,
+          secure: siteSettings.smtpSecure,
+          fromEmail: siteSettings.smtpFromEmail,
+          fromName: siteSettings.smtpFromName,
+          testRecipient: siteSettings.helplineEmail || siteSettings.smtpUser,
+        }),
+      });
+      const data = await res.json();
+      setSmtpTestResult({
+        success: data.success,
+        message: data.message || (data.success ? 'SMTP Connection & Authentication Verified!' : 'SMTP Test Failed'),
+      });
+    } catch (err: any) {
+      setSmtpTestResult({
+        success: false,
+        message: err?.message || 'Error connecting to SMTP test endpoint',
+      });
+    } finally {
+      setSmtpTesting(false);
+    }
   };
 
   const handleRefreshSummary = useCallback(async () => {
@@ -1866,6 +1904,7 @@ export default function AdminPanel({ isOpen, onClose, onDataChanged }: AdminPane
                   { id: 'sections', label: '4. All Page Section Headers (7)', icon: LayoutGrid },
                   { id: 'whatsapp', label: '5. WhatsApp Widget', icon: MessageCircle },
                   { id: 'seo', label: '6. SEO & Meta', icon: Globe },
+                  { id: 'smtp', label: '7. Admin SMTP Server', icon: Mail },
                 ].map((g) => {
                   const Icon = g.icon;
                   const isActive = cmsGroupTab === g.id;
@@ -2579,6 +2618,158 @@ export default function AdminPanel({ isOpen, onClose, onDataChanged }: AdminPane
                           />
                         </div>
                       </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* 7. Admin Provided Custom SMTP Server & Email Dispatch */}
+                {(cmsGroupTab === 'all' || cmsGroupTab === 'smtp') && (
+                  <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-5">
+                    <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+                      <div className="flex items-center gap-2 text-slate-900 font-extrabold">
+                        <Server className="w-5 h-5 text-indigo-700" />
+                        <h4 className="text-sm uppercase tracking-wider text-slate-800">
+                          7. Admin Provided SMTP Mail Server & Email Dispatch
+                        </h4>
+                      </div>
+
+                      <div className="flex items-center gap-3">
+                        <span className="text-[11px] font-bold text-slate-500">
+                          Enable Custom SMTP:
+                        </span>
+                        <label className="relative inline-flex items-center cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={siteSettings.smtpEnabled || false}
+                            onChange={(e) => setSiteSettings({ ...siteSettings, smtpEnabled: e.target.checked })}
+                            className="sr-only peer"
+                          />
+                          <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600"></div>
+                        </label>
+                      </div>
+                    </div>
+
+                    <p className="text-xs text-slate-500 leading-relaxed">
+                      Configure your administrative SMTP server credentials (e.g. Gmail, cPanel webmail, Amazon SES, Brevo, SendGrid). All automated candidate inquiry alerts and overdue notifications will be dispatched through this custom mail server. If disabled or unreachable, the system automatically falls back to environment variables or safe simulated mode.
+                    </p>
+
+                    {smtpTestResult && (
+                      <div className={`p-4 rounded-xl text-xs font-bold flex items-center justify-between gap-2 border ${
+                        smtpTestResult.success 
+                          ? 'bg-emerald-50 text-emerald-900 border-emerald-300' 
+                          : 'bg-rose-50 text-rose-900 border-rose-300'
+                      }`}>
+                        <div className="flex items-center gap-2">
+                          <CheckCircle className="w-4 h-4 shrink-0" />
+                          <span>{smtpTestResult.message}</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setSmtpTestResult(null)}
+                          className="text-[10px] uppercase tracking-wider font-extrabold text-slate-500 hover:text-slate-800"
+                        >
+                          Dismiss
+                        </button>
+                      </div>
+                    )}
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+                      <div>
+                        <label className="block font-bold text-slate-800 mb-1">SMTP Host Server *</label>
+                        <input
+                          type="text"
+                          placeholder="e.g. smtp.gmail.com or mail.careerlift.in"
+                          value={siteSettings.smtpHost || ''}
+                          onChange={(e) => setSiteSettings({ ...siteSettings, smtpHost: e.target.value })}
+                          className="w-full p-2.5 border border-slate-300 rounded-xl font-bold text-slate-900 bg-slate-50 focus:bg-white"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block font-bold text-slate-800 mb-1">SMTP Port (Default: 587 or 465) *</label>
+                        <input
+                          type="number"
+                          placeholder="587"
+                          value={siteSettings.smtpPort || 587}
+                          onChange={(e) => setSiteSettings({ ...siteSettings, smtpPort: parseInt(e.target.value, 10) || 587 })}
+                          className="w-full p-2.5 border border-slate-300 rounded-xl font-bold text-slate-900 bg-slate-50 focus:bg-white"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block font-bold text-slate-800 mb-1">SMTP Username / Email Address *</label>
+                        <input
+                          type="text"
+                          placeholder="admissions@careerlift.in"
+                          value={siteSettings.smtpUser || ''}
+                          onChange={(e) => setSiteSettings({ ...siteSettings, smtpUser: e.target.value })}
+                          className="w-full p-2.5 border border-slate-300 rounded-xl text-slate-900 bg-slate-50 focus:bg-white"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block font-bold text-slate-800 mb-1">SMTP Password / App Password *</label>
+                        <input
+                          type="password"
+                          placeholder="••••••••••••••••"
+                          value={siteSettings.smtpPass || ''}
+                          onChange={(e) => setSiteSettings({ ...siteSettings, smtpPass: e.target.value })}
+                          className="w-full p-2.5 border border-slate-300 rounded-xl text-slate-900 bg-slate-50 focus:bg-white"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block font-bold text-slate-800 mb-1">Sender Email Address (From)</label>
+                        <input
+                          type="email"
+                          placeholder="careerliftplacement@gmail.com"
+                          value={siteSettings.smtpFromEmail || ''}
+                          onChange={(e) => setSiteSettings({ ...siteSettings, smtpFromEmail: e.target.value })}
+                          className="w-full p-2.5 border border-slate-300 rounded-xl text-slate-900 bg-slate-50 focus:bg-white"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block font-bold text-slate-800 mb-1">Sender Display Name (From)</label>
+                        <input
+                          type="text"
+                          placeholder="Career Lift Consultancy Admissions"
+                          value={siteSettings.smtpFromName || ''}
+                          onChange={(e) => setSiteSettings({ ...siteSettings, smtpFromName: e.target.value })}
+                          className="w-full p-2.5 border border-slate-300 rounded-xl text-slate-900 bg-slate-50 focus:bg-white"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="checkbox"
+                          id="smtpSecure"
+                          checked={siteSettings.smtpSecure || false}
+                          onChange={(e) => setSiteSettings({ ...siteSettings, smtpSecure: e.target.checked })}
+                          className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 h-4 w-4"
+                        />
+                        <label htmlFor="smtpSecure" className="text-xs font-bold text-slate-700 cursor-pointer">
+                          Use SSL/TLS Connection (Required for Port 465)
+                        </label>
+                      </div>
+
+                      <button
+                        type="button"
+                        disabled={smtpTesting || !siteSettings.smtpHost || !siteSettings.smtpUser || !siteSettings.smtpPass}
+                        onClick={handleTestSMTP}
+                        className="bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-xs font-bold px-4 py-2.5 rounded-xl transition-all flex items-center gap-2 disabled:opacity-50 cursor-pointer"
+                      >
+                        {smtpTesting ? (
+                          <span>Testing Connection...</span>
+                        ) : (
+                          <>
+                            <Send className="w-3.5 h-3.5 text-indigo-600" />
+                            <span>Test Connection & Send Test Email</span>
+                          </>
+                        )}
+                      </button>
                     </div>
                   </div>
                 )}

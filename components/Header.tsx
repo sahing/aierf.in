@@ -25,6 +25,7 @@ interface HeaderProps {
   activeTab: string;
   setActiveTab: (tab: string) => void;
   onOpenAdmin: () => void;
+  onOpenStudentPortal?: () => void;
   onOpenCounselingModal: () => void;
   newQueriesCount: number;
   siteSettings?: SiteSettings;
@@ -36,6 +37,7 @@ export default function Header({
   activeTab,
   setActiveTab,
   onOpenAdmin,
+  onOpenStudentPortal,
   onOpenCounselingModal,
   newQueriesCount,
   siteSettings,
@@ -126,17 +128,26 @@ export default function Header({
               </button>
             )}
 
+            {onOpenStudentPortal && (
+              <button
+                onClick={onOpenStudentPortal}
+                className="bg-blue-600/30 hover:bg-blue-600/50 text-blue-300 border border-blue-500/40 text-[11px] font-bold px-2.5 py-1 rounded-lg flex items-center gap-1.5 transition-colors shrink-0 cursor-pointer"
+                title="Open Student & Job Seeker Portal"
+              >
+                <GraduationCap className="w-3.5 h-3.5 text-blue-400" />
+                <span>Student / Job Portal</span>
+              </button>
+            )}
+
             <button
               onClick={onOpenAdmin}
-              className="bg-slate-800/80 hover:bg-slate-700/80 text-slate-300 hover:text-white border border-slate-700/60 text-[11px] font-normal px-2.5 py-1 rounded-lg flex items-center gap-1.5 transition-colors shrink-0 cursor-pointer"
-              title="Sign In or Register Staff Account"
+              className="bg-slate-800/80 hover:bg-slate-700/80 text-slate-300 hover:text-white border border-slate-700/60 text-[11px] font-semibold px-2.5 py-1 rounded-lg flex items-center gap-1.5 transition-colors shrink-0 cursor-pointer"
+              title="Admin & Staff Login Portal"
             >
-              <Lock className="w-3 h-3 text-slate-400" />
-              <span className="text-slate-300">Sign In</span>
-              <span className="text-slate-500 text-[10px]">/</span>
-              <span className="text-slate-400 font-normal">Sign Up</span>
+              <ShieldCheck className="w-3.5 h-3.5 text-amber-400" />
+              <span>Admin Login</span>
               {newQueriesCount > 0 && (
-                <span className="bg-slate-700 text-slate-200 text-[10px] font-bold px-1.5 py-0.2 rounded-full border border-slate-600">
+                <span className="bg-amber-500 text-slate-950 text-[10px] font-bold px-1.5 py-0.2 rounded-full">
                   {newQueriesCount}
                 </span>
               )}

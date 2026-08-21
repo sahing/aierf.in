@@ -20,6 +20,7 @@ import Footer from '../components/Footer';
 import AdminPanel from '../components/AdminPanel';
 import CounsellingModal from '../components/CounsellingModal';
 import WhatsAppWidget from '../components/WhatsAppWidget';
+import StudentPortalModal from '../components/StudentPortalModal';
 
 import { 
   getStoredCourses, 
@@ -38,20 +39,12 @@ export default function Home() {
   const [queries, setQueries] = useState<StudentQuery[]>(INITIAL_QUERIES);
   const [siteSettings, setSiteSettings] = useState<SiteSettings>(DEFAULT_SITE_SETTINGS);
 
-  // Sync client storage and MongoDB after initial hydration mount
-  useEffect(() => {
-    setCourses(getStoredCourses());
-    setQueries(getStoredQueries());
-    setSiteSettings(getStoredSiteSettings());
-
-    fetchInitialDataFromMongoDB().then((data) => {
-      if (data) {
-        if (data.courses) setCourses(data.courses);
-        if (data.queries) setQueries(data.queries);
-        if (data.siteSettings) setSiteSettings(data.siteSettings);
-      }
-    });
-  }, []);
+  // Modals state
+  const [adminOpen, setAdminOpen] = useState(false);
+  const [counselingModalOpen, setCounselingModalOpen] = useState(false);
+  const [studentPortalOpen, setStudentPortalOpen] = useState(false);
+  const [selectedCourseForModal, setSelectedCourseForModal] = useState('');
+  const [selectedServiceForModal, setSelectedServiceForModal] = useState('Counselling');
 
   // Update HTML root element class when siteSettings.themeMode changes
   useEffect(() => {
@@ -70,12 +63,6 @@ export default function Home() {
     setSiteSettings(updatedSettings);
     saveStoredSiteSettings(updatedSettings);
   };
-
-  // Modals state
-  const [adminOpen, setAdminOpen] = useState(false);
-  const [counselingModalOpen, setCounselingModalOpen] = useState(false);
-  const [selectedCourseForModal, setSelectedCourseForModal] = useState('');
-  const [selectedServiceForModal, setSelectedServiceForModal] = useState('Counselling');
 
   const refreshData = () => {
     if (typeof window !== 'undefined') {
@@ -161,6 +148,7 @@ export default function Home() {
         activeTab={activeTab}
         setActiveTab={setActiveTab}
         onOpenAdmin={() => setAdminOpen(true)}
+        onOpenStudentPortal={() => setStudentPortalOpen(true)}
         onOpenCounselingModal={() => handleOpenCounselingModal('Counselling')}
         newQueriesCount={newQueriesCount}
         siteSettings={siteSettings}
@@ -370,6 +358,13 @@ export default function Home() {
       <WhatsAppWidget
         siteSettings={siteSettings}
         onOpenCounselingModal={handleOpenCounselingModal}
+      />
+
+      {/* Student & Candidate Job Portal Modal */}
+      <StudentPortalModal
+        isOpen={studentPortalOpen}
+        onClose={() => setStudentPortalOpen(false)}
+        siteSettings={siteSettings}
       />
 
     </div>

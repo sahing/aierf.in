@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import nodemailer from 'nodemailer';
 import { StudentQuery } from '@/lib/data';
+import { sendEmail } from '@/lib/email';
 
 export async function POST(req: NextRequest) {
   try {
@@ -129,65 +129,25 @@ Query ID: ${query.id}
 Log into Admin Panel to take action: ${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}
     `;
 
-    // SMTP credentials check
-    const smtpHost = process.env.SMTP_HOST;
-    const smtpPort = parseInt(process.env.SMTP_PORT || '587', 10);
-    const smtpUser = process.env.SMTP_USER;
-    const smtpPass = process.env.SMTP_PASS;
-
-    let emailSent = false;
-    let transportType = 'simulated';
-    let emailResponseDetails = '';
-
-    if (smtpHost && smtpUser && smtpPass) {
-      // Send real email via SMTP nodemailer
-      const transporter = nodemailer.createTransport({
-        host: smtpHost,
-        port: smtpPort,
-        secure: smtpPort === 465,
-        auth: {
-          user: smtpUser,
-          pass: smtpPass,
-        },
-      });
-
-      const mailOptions = {
-        from: `"${process.env.SMTP_FROM_NAME || instituteName}" <${process.env.SMTP_FROM_EMAIL || smtpUser}>`,
-        to: [adminEmail, secondaryEmail].join(', '),
-        subject: `[New Inquiry] ${query.serviceNeeded} - ${query.name} (${query.mobile})`,
-        text: textContent,
-        html: htmlContent,
-      };
-
-      const info = await transporter.sendMail(mailOptions);
-      emailSent = true;
-      transportType = 'smtp';
-      emailResponseDetails = info.messageId || 'Sent via SMTP';
-    } else {
-      // Simulated automated email dispatch for local dev / preview sandbox
-      console.log('---------------------------------------------------------');
-      console.log('📧 AUTOMATED ADMIN EMAIL NOTIFICATION TRIGGERED:');
-      console.log(`TO: ${adminEmail}, ${secondaryEmail}`);
-      console.log(`SUBJECT: [New Inquiry] ${query.serviceNeeded} - ${query.name} (${query.mobile})`);
-      console.log(`CANDIDATE: ${query.name} | MOBILE: ${query.mobile} | SERVICE: ${query.serviceNeeded}`);
-      console.log('---------------------------------------------------------');
-      
-      emailSent = true;
-      transportType = 'simulated_dev_smtp';
-      emailResponseDetails = `Simulated automated email alert generated for ${adminEmail}`;
-    }
+    // Dispatch email using Admin Provided SMTP -> Fallback Env SMTP -> Simulated Dev Log
+    const emailResult = await sendEmail({
+      to: [adminEmail, secondaryEmail],
+      subject: `[New Inquiry] ${query.serviceNeeded} - ${query.name} (${query.mobile})`,
+      html: htmlContent,
+      text: textContent,
+    });
 
     return NextResponse.json({
       status: 'success',
-      message: 'Automated email notification triggered successfully for administrator.',
+      message: emailResult.message,
       data: {
         queryId: query.id,
         recipient: adminEmail,
         studentName: query.name,
         serviceNeeded: query.serviceNeeded,
-        emailSent,
-        transport: transportType,
-        details: emailResponseDetails,
+        emailSent: emailResult.success,
+        transport: emailResult.transport,
+        details: emailResult.details || emailResult.message,
         timestamp: new Date().toISOString(),
       },
     });

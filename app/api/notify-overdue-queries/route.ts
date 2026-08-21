@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import nodemailer from 'nodemailer';
 import { StudentQuery } from '@/lib/data';
+import { sendEmail } from '@/lib/email';
 
 export async function POST(req: NextRequest) {
   try {
@@ -33,23 +33,6 @@ export async function POST(req: NextRequest) {
 
     const adminEmail = process.env.ADMIN_NOTIFICATION_EMAIL || process.env.HELPLINE_EMAIL || 'admissions@careerlift.in';
     const secondaryEmail = 'admin@careerlift.in';
-
-    const smtpHost = process.env.SMTP_HOST;
-    const smtpPort = parseInt(process.env.SMTP_PORT || '587', 10);
-    const smtpUser = process.env.SMTP_USER;
-    const smtpPass = process.env.SMTP_PASS;
-
-    const hasSmtp = Boolean(smtpHost && smtpUser && smtpPass);
-    let transporter: nodemailer.Transporter | null = null;
-
-    if (hasSmtp) {
-      transporter = nodemailer.createTransport({
-        host: smtpHost,
-        port: smtpPort,
-        secure: smtpPort === 465,
-        auth: { user: smtpUser, pass: smtpPass },
-      });
-    }
 
     const processedLogs: Array<{ id: string; name: string; hoursOverdue: number; emailSentToAdmin: boolean; emailSentToStudent: boolean }> = [];
     const updatedQueries = [...inputQueries];
@@ -144,58 +127,40 @@ export async function POST(req: NextRequest) {
         </html>
       `;
 
-      let emailSentToAdmin = false;
+      // Dispatch overdue alert to admin
+      const adminEmailRes = await sendEmail({
+        to: [adminEmail, secondaryEmail],
+        subject: `[OVERDUE REMINDER >48H] Candidate Query: ${query.name} (${query.mobile}) - ${query.courseInterested}`,
+        html: adminHtmlContent,
+      });
+      const emailSentToAdmin = adminEmailRes.success;
+
       let emailSentToStudent = false;
+      // Send courtesy email to candidate if email provided
+      if (query.email && query.email.includes('@')) {
+        const studentHtmlContent = `
+          <!DOCTYPE html>
+          <html>
+            <body style="font-family: sans-serif; padding: 20px; color: #0f172a;">
+              <div style="max-width: 550px; margin: 0 auto; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 24px;">
+                <h2 style="color: #1e3a8a; margin-top: 0;">${instituteName}</h2>
+                <p>Dear <strong>${query.name}</strong>,</p>
+                <p>Thank you for reaching out to us regarding <strong>${query.courseInterested}</strong> (${query.serviceNeeded}).</p>
+                <p>We apologize for the slight delay in our follow-up. Our senior counsellor has been assigned to your query and will contact you directly at <strong>${query.mobile}</strong> shortly.</p>
+                <p>If you need urgent assistance, feel free to call our helpline directly or reply on WhatsApp.</p>
+                <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 20px 0;">
+                <p style="font-size: 11px; color: #64748b;">${instituteName} Helpline Desk</p>
+              </div>
+            </body>
+          </html>
+        `;
 
-      if (hasSmtp && transporter) {
-        // Send email to admin
-        try {
-          await transporter.sendMail({
-            from: `"${process.env.SMTP_FROM_NAME || instituteName}" <${process.env.SMTP_FROM_EMAIL || smtpUser}>`,
-            to: [adminEmail, secondaryEmail].join(', '),
-            subject: `[OVERDUE REMINDER >48H] Candidate Query: ${query.name} (${query.mobile}) - ${query.courseInterested}`,
-            html: adminHtmlContent,
-          });
-          emailSentToAdmin = true;
-        } catch (e) {
-          console.error(`Failed to send overdue email to admin for query ${query.id}:`, e);
-        }
-
-        // Send courtesy email to candidate if email provided
-        if (query.email && query.email.includes('@')) {
-          try {
-            const studentHtmlContent = `
-              <!DOCTYPE html>
-              <html>
-                <body style="font-family: sans-serif; padding: 20px; color: #0f172a;">
-                  <div style="max-width: 550px; margin: 0 auto; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 24px;">
-                    <h2 style="color: #1e3a8a; margin-top: 0;">${instituteName}</h2>
-                    <p>Dear <strong>${query.name}</strong>,</p>
-                    <p>Thank you for reaching out to us regarding <strong>${query.courseInterested}</strong> (${query.serviceNeeded}).</p>
-                    <p>We apologize for the slight delay in our follow-up. Our senior counsellor has been assigned to your query and will contact you directly at <strong>${query.mobile}</strong> shortly.</p>
-                    <p>If you need urgent assistance, feel free to call our helpline directly or reply on WhatsApp.</p>
-                    <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 20px 0;">
-                    <p style="font-size: 11px; color: #64748b;">${instituteName} Helpline Desk</p>
-                  </div>
-                </body>
-              </html>
-            `;
-            await transporter.sendMail({
-              from: `"${process.env.SMTP_FROM_NAME || instituteName}" <${process.env.SMTP_FROM_EMAIL || smtpUser}>`,
-              to: query.email,
-              subject: `Follow-up on your Inquiry - ${instituteName}`,
-              html: studentHtmlContent,
-            });
-            emailSentToStudent = true;
-          } catch (e) {
-            console.error(`Failed to send courtesy email to student ${query.email}:`, e);
-          }
-        }
-      } else {
-        // Dev / Simulated dispatch log
-        console.log(`[SIMULATED 48H OVERDUE EMAIL REMINDER] Query ID: ${query.id} | Candidate: ${query.name} (${query.mobile}) | Overdue by ${hoursOverdue} hrs.`);
-        emailSentToAdmin = true;
-        if (query.email) emailSentToStudent = true;
+        const studentEmailRes = await sendEmail({
+          to: query.email,
+          subject: `Follow-up on your Inquiry - ${instituteName}`,
+          html: studentHtmlContent,
+        });
+        emailSentToStudent = studentEmailRes.success;
       }
 
       // Update query object in returned state

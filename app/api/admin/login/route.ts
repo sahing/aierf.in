@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { signJWSToken } from "@/lib/auth";
 
 export async function POST(req: NextRequest) {
   try {
@@ -11,9 +12,19 @@ export async function POST(req: NextRequest) {
     const expectedUsername = customAdminUsername || defaultUsername;
     const expectedPassword = customAdminPassword || defaultPassword;
 
-    // Validate username and password against either custom set credentials or defaults
-    const isUsernameValid = username?.trim().toLowerCase() === expectedUsername.toLowerCase() || username?.trim().toLowerCase() === defaultUsername.toLowerCase();
-    const isPasswordValid = password === expectedPassword || password === defaultPassword;
+    // Mandatory check: both username and password must be non-empty strings
+    if (!username || typeof username !== 'string' || !username.trim() || !password || typeof password !== 'string') {
+      return NextResponse.json(
+        { success: false, error: "Both username and password are required." },
+        { status: 400 }
+      );
+    }
+
+    const cleanUsername = username.trim().toLowerCase();
+
+    // Validate username and password against set active credentials
+    const isUsernameValid = cleanUsername === expectedUsername.toLowerCase() || (!passwordChanged && cleanUsername === defaultUsername.toLowerCase());
+    const isPasswordValid = password === expectedPassword || (!passwordChanged && password === defaultPassword);
 
     if (!isUsernameValid || !isPasswordValid) {
       return NextResponse.json(
@@ -25,15 +36,25 @@ export async function POST(req: NextRequest) {
     // Check if the user is logging in with default credentials and hasn't changed them yet
     const isDefaultLogin = (username?.trim().toLowerCase() === defaultUsername.toLowerCase()) && (password === defaultPassword) && !passwordChanged;
 
-    // Generate secure session token
-    const token = `clc_admin_session_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
+    const authUsername = username?.trim() || expectedUsername;
 
-    return NextResponse.json({
+    // Generate cryptographically signed Compact JWS (JSON Web Signature) / JWT Token
+    const jwsToken = await signJWSToken({
+      username: authUsername,
+      role: "Administrator",
+      name: "Career Lift Admin",
+      email: "admin@careerlift.in",
+      mustChangePassword: isDefaultLogin,
+    });
+
+    const response = NextResponse.json({
       success: true,
-      token,
+      token: jwsToken,
+      tokenType: "JWS",
+      algorithm: "HS256",
       mustChangePassword: isDefaultLogin,
       user: {
-        username: username?.trim() || expectedUsername,
+        username: authUsername,
         role: "Administrator",
         name: "Career Lift Admin",
         email: "admin@careerlift.in",
@@ -41,6 +62,17 @@ export async function POST(req: NextRequest) {
         mustChangePassword: isDefaultLogin,
       },
     });
+
+    // Set secure HttpOnly cookie with the signed JWS token
+    response.cookies.set('clc_jws_token', jwsToken, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      maxAge: 24 * 60 * 60, // 24 Hours
+      path: '/',
+    });
+
+    return response;
   } catch (error: any) {
     console.error("Admin Auth Error:", error);
     return NextResponse.json(

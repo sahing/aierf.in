@@ -26,7 +26,7 @@ import {
   deleteCloudinaryMediaItem,
   buildCloudinaryUrl
 } from '../lib/cloudinary';
-import { getAdminSession } from '../lib/authStorage';
+import { getAdminSession, getAuthHeaders } from '../lib/authStorage';
 
 export default function CloudinaryGallery() {
   const [mediaItems, setMediaItems] = useState<CloudinaryMediaItem[]>(() => getStoredCloudinaryMedia());
@@ -79,9 +79,9 @@ export default function CloudinaryGallery() {
     setUploadStatus(null);
 
     try {
-      const res = await fetch('/app/api/upload', {
+      const res = await fetch('/api/upload', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAuthHeaders(),
         body: JSON.stringify({ file: imageInput, folder: 'angel_institute_media' }),
       });
 

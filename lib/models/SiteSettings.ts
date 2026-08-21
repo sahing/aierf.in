@@ -52,6 +52,14 @@ export interface ISiteSettings extends Document {
   contactSectionSubtitle?: string;
   contactSectionBg?: string;
   themeMode?: 'light' | 'dark';
+  smtpEnabled?: boolean;
+  smtpHost?: string;
+  smtpPort?: number;
+  smtpUser?: string;
+  smtpPass?: string;
+  smtpSecure?: boolean;
+  smtpFromEmail?: string;
+  smtpFromName?: string;
 }
 
 const SiteSettingsSchema: Schema = new Schema(
@@ -101,6 +109,14 @@ const SiteSettingsSchema: Schema = new Schema(
     whatsappSupportAgentName: { type: String, default: '' },
     whatsappSupportAgentRole: { type: String, default: '' },
     themeMode: { type: String, default: 'light' },
+    smtpEnabled: { type: Boolean, default: false },
+    smtpHost: { type: String, default: '' },
+    smtpPort: { type: Number, default: 587 },
+    smtpUser: { type: String, default: '' },
+    smtpPass: { type: String, default: '' },
+    smtpSecure: { type: Boolean, default: false },
+    smtpFromEmail: { type: String, default: '' },
+    smtpFromName: { type: String, default: '' },
   },
   { timestamps: true, strict: false }
 );

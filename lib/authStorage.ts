@@ -92,3 +92,14 @@ export const isPasswordChanged = (): boolean => {
     return false;
   }
 };
+
+export const getAuthHeaders = (): Record<string, string> => {
+  const session = getAdminSession();
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+  };
+  if (session?.token) {
+    headers['Authorization'] = `Bearer ${session.token}`;
+  }
+  return headers;
+};

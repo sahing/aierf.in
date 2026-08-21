@@ -1,4 +1,5 @@
 import { Course, StudentQuery, JobPosting, INITIAL_COURSES, INITIAL_QUERIES, INITIAL_JOBS } from './data';
+import { getAuthHeaders } from './authStorage';
 
 export interface SiteSettings {
   heroTitle: string;
@@ -52,6 +53,14 @@ export interface SiteSettings {
   contactSectionSubtitle?: string;
   contactSectionBg?: string;
   themeMode?: 'light' | 'dark';
+  smtpEnabled?: boolean;
+  smtpHost?: string;
+  smtpPort?: number;
+  smtpUser?: string;
+  smtpPass?: string;
+  smtpSecure?: boolean;
+  smtpFromEmail?: string;
+  smtpFromName?: string;
 }
 
 export interface StaffPermissions {
@@ -155,6 +164,14 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   whatsappSupportAgentName: 'Career Lift Helpline',
   whatsappSupportAgentRole: 'Senior Career Consultant',
   themeMode: 'light',
+  smtpEnabled: false,
+  smtpHost: '',
+  smtpPort: 587,
+  smtpUser: '',
+  smtpPass: '',
+  smtpSecure: false,
+  smtpFromEmail: 'careerliftplacement@gmail.com',
+  smtpFromName: 'Career Lift Consultancy Admissions',
 };
 
 export const DEFAULT_STAFF_USERS: StaffUser[] = [
@@ -546,7 +563,7 @@ export const migrateDataToMongoDB = async (): Promise<{
 
     const res = await fetch('/api/admin/data', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: getAuthHeaders(),
       body: JSON.stringify({ action: 'migrate_all', payload }),
     });
     const json = await res.json();
